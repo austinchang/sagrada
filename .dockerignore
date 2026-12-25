@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies goes to the Docker daemon. In particular deploy/.env, which may hold an API key,
+# stays out of the build.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!NOTICE
+!sagrada
+!deploy/requirements.txt
+!deploy/entrypoint.sh
+**/__pycache__
+**/*.pyc

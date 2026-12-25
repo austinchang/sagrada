@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 366" role="img" aria-label="長度補到固定尺寸，上線後就不用再編譯" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="366" rx="10" fill="#ffffff"/>
+<defs>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">長度補到固定尺寸，上線後就不用再編譯</text>
+<text x="16" y="58" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">開機時編好的 15 種 prefill 長度（token）</text>
+<path d="M24 92H456" fill="none" stroke="#8a94ad" stroke-width="1.25"/>
+<path d="M37.5 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M51.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M64.5 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M78.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M91.5 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M105.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M118.5 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M132.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M159.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M186.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M226.5 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M267.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M321.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M388.5 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<path d="M456.0 84V100" fill="none" stroke="#5b6fd0" stroke-width="2"/>
+<text x="37.5" y="118" font-size="11.5" font-weight="400" text-anchor="middle" fill="#56627f">128</text>
+<text x="132.0" y="118" font-size="11.5" font-weight="400" text-anchor="middle" fill="#56627f">1024</text>
+<text x="267.0" y="118" font-size="11.5" font-weight="400" text-anchor="middle" fill="#56627f">2304</text>
+<text x="456.0" y="118" font-size="11.5" font-weight="400" text-anchor="middle" fill="#56627f">4096</text>
+<text x="16" y="142" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">相鄰尺寸最多差 25%，短的部分每 128 一格</text>
+<rect x="24" y="164" width="94.9" height="26" rx="3" fill="#5b6fd0" fill-opacity="0.25" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="118.9" y="164" width="13.099999999999994" height="26" rx="3" fill="none" fill-opacity="1" stroke="#c08a1e" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="24" y="208" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">900 token 用 1024 這一格，補 124</text>
+<rect x="24" y="224" width="210.9" height="26" rx="3" fill="#5b6fd0" fill-opacity="0.25" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="234.9" y="224" width="32.099999999999994" height="26" rx="3" fill="none" fill-opacity="1" stroke="#c08a1e" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="24" y="268" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">2000 token 用 2304 這一格，補 304</text>
+<rect x="24" y="284" width="432.0" height="26" rx="3" fill="#5b6fd0" fill-opacity="0.25" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="456.0" y="284" width="0.0" height="26" rx="3" fill="none" fill-opacity="1" stroke="#c08a1e" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="24" y="328" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">超過 4096 的切成幾段，只有最後一段需要補</text>
+<text x="16" y="352" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">藍＝真正的 token，虛線＝補上去、算完就丟的部分</text>
+</svg>

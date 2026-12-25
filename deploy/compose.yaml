@@ -1,0 +1,46 @@
+# Started through ./sagradactl, which fills in SAGRADA_CARDS and SAGRADA_INDEXES from MODULES.
+name: ${CONTAINER_NAME:-sagrada}
+
+services:
+  engine:
+    image: ${SAGRADA_IMAGE:?set SAGRADA_IMAGE in deploy/.env}
+    container_name: ${CONTAINER_NAME:-sagrada}
+    runtime: habana
+    init: true
+    ipc: host
+    cap_add:
+      - SYS_NICE
+    restart: unless-stopped
+    stop_grace_period: 2m
+    environment:
+      # The container runtime mounts cards by index, the PyTorch bridge picks them by module id. Both have to agree.
+      HABANA_VISIBLE_DEVICES: "${SAGRADA_INDEXES:?start through ./sagradactl}"
+      HABANA_VISIBLE_MODULES: "${MODULES:?set MODULES in deploy/.env}"
+      OMPI_MCA_btl_vader_single_copy_mechanism: none
+      # Compiled graphs survive a restart: directory, clear at start, size limit in MB, network file system.
+      PT_HPU_RECIPE_CACHE_CONFIG: "/var/cache/sagrada,false,${RECIPE_CACHE_MB:-16384},false"
+      SAGRADA_API_KEY: "${SAGRADA_API_KEY:-}"
+      SAGRADA_LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+    volumes:
+      - "${MODEL_ROOT:?set MODEL_ROOT in deploy/.env}:/models:ro"
+      - recipes:/var/cache/sagrada
+    ports:
+      - "${BIND:-0.0.0.0}:${PORT:-8000}:8000"
+    command: >-
+      serve /models/${MODEL:?set MODEL in deploy/.env}
+      --served-model-name ${SERVED_NAME:?set SERVED_NAME in deploy/.env}
+      --tensor-parallel-size ${SAGRADA_CARDS:?start through ./sagradactl}
+      --max-model-len ${MAX_MODEL_LEN:-32768}
+      --max-num-seqs ${MAX_NUM_SEQS:-32}
+      --max-num-batched-tokens ${MAX_NUM_BATCHED_TOKENS:-4096}
+      --gpu-memory-utilization ${MEMORY_UTILIZATION:-0.90}
+      ${EXTRA_ARGS:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: 50m
+        max-file: "5"
+
+volumes:
+  recipes:
+    name: ${CONTAINER_NAME:-sagrada}-recipes

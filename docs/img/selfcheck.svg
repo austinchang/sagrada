@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 392" role="img" aria-label="開機自檢：融合運算不可信，就換回一般寫法" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="392" rx="10" fill="#ffffff"/>
+<defs>
+<marker id="bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c0442e"/></marker>
+<marker id="edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94ad"/></marker>
+<marker id="good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2f8a57"/></marker>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">開機自檢：融合運算不可信，就換回一般寫法</text>
+<rect x="120" y="48" width="240" height="44" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<text x="240" y="75" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">一個 Gaudi 融合運算</text>
+<path d="M180 92V120H128V136" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<path d="M300 92V120H352V136" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<rect x="24" y="140" width="208" height="60" rx="8" fill="#5b6fd0" fill-opacity="0.12" stroke="#5b6fd0" stroke-width="2"/>
+<text x="128" y="165" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">在這張卡上跑</text>
+<text x="128" y="186" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">BF16，走正式的編譯路徑</text>
+<rect x="248" y="140" width="208" height="60" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<text x="352" y="165" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">在主機上跑</text>
+<text x="352" y="186" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">FP32，一般 PyTorch 寫法</text>
+<path d="M128 200V224H240V240" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<path d="M352 200V224H240" fill="none" stroke="#8a94ad" stroke-width="1.25"/>
+<rect x="120" y="244" width="240" height="40" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<text x="240" y="269" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">誤差在 2% 以內？（FP8 是 8%）</text>
+<path d="M180 284V320" fill="none" stroke="#2f8a57" stroke-width="1.25" marker-end="url(#good)"/>
+<path d="M300 284V320" fill="none" stroke="#c0442e" stroke-width="1.25" marker-end="url(#bad)"/>
+<text x="164" y="308" font-size="13" font-weight="400" text-anchor="end" fill="#1b2a4a">是</text>
+<text x="316" y="308" font-size="13" font-weight="400" text-anchor="start" fill="#1b2a4a">不是，或根本跑不起來</text>
+<rect x="24" y="324" width="208" height="48" rx="8" fill="#2f8a57" fill-opacity="0.12" stroke="#2f8a57" stroke-width="2"/>
+<text x="128" y="353" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">用融合運算：快</text>
+<rect x="248" y="324" width="208" height="48" rx="8" fill="#c0442e" fill-opacity="0.08" stroke="#c0442e" stroke-width="2"/>
+<text x="352" y="353" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">換成一般寫法：慢但正確</text>
+</svg>

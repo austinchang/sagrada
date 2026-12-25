@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" role="img" aria-label="重疊排程：卡在算的時候，主機先備好下一步" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="400" rx="10" fill="#ffffff"/>
+<defs>
+<marker id="edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94ad"/></marker>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">重疊排程：卡在算的時候，主機先備好下一步</text>
+<text x="16" y="60" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">一步一步來：卡要等主機</text>
+<text x="16" y="91" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">主機</text>
+<text x="16" y="131" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">卡</text>
+<rect x="62" y="72" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="104" y="112" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="196" y="72" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="238" y="112" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="196" y="112" width="40" height="28" rx="4" fill="none" fill-opacity="1" stroke="#c0442e" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="330" y="72" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="372" y="112" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="330" y="112" width="40" height="28" rx="4" fill="none" fill-opacity="1" stroke="#c0442e" stroke-width="1" stroke-dasharray="5 4"/>
+<text x="82" y="91" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 1</text>
+<text x="216" y="91" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 2</text>
+<text x="350" y="91" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 3</text>
+<text x="148" y="131" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 1</text>
+<text x="282" y="131" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 2</text>
+<text x="416" y="131" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 3</text>
+<text x="62" y="162" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">紅色虛線＝卡閒著</text>
+<text x="16" y="202" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">重疊排程：卡一步接一步</text>
+<text x="16" y="233" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">主機</text>
+<text x="16" y="273" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">卡</text>
+<rect x="62" y="214" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="104" y="214" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="194" y="214" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="284" y="214" width="40" height="28" rx="4" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1"/>
+<rect x="104" y="254" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="194" y="254" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="284" y="254" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="374" y="254" width="88" height="28" rx="4" fill="#5b6fd0" fill-opacity="0.2" stroke="#5b6fd0" stroke-width="1"/>
+<text x="82" y="233" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 1</text>
+<text x="124" y="233" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 2</text>
+<text x="214" y="233" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 3</text>
+<text x="304" y="233" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">備 4</text>
+<text x="148" y="273" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 1</text>
+<text x="238" y="273" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 2</text>
+<text x="328" y="273" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 3</text>
+<text x="418" y="273" font-size="12" font-weight="400" text-anchor="middle" fill="#1b2a4a">算 4</text>
+<path d="M62 300H464" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="62" y="318" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">時間</text>
+<text x="16" y="346" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">備第 2 步時，第 1 步的 token 還沒回到主機。做法是在卡上留</text>
+<text x="16" y="364" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">一塊「token 看板」：第 1 步把結果寫上去，第 2 步直接從卡上讀，</text>
+<text x="16" y="382" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">主機只要說「讀看板第幾格」就好。</text>
+</svg>

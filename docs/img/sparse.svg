@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 470" role="img" aria-label="稀疏注意力：先挑出重點，再細看" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="470" rx="10" fill="#ffffff"/>
+<defs>
+<marker id="edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94ad"/></marker>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">稀疏注意力：先挑出重點，再細看</text>
+<text x="16" y="62" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">前文的 token（GLM-5.3 最長 100 萬個）</text>
+<rect x="16.0" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="34.8" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="53.6" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="72.4" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="91.2" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="110.0" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="128.8" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="147.6" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="166.4" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="185.20000000000002" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="204.0" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="222.8" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="241.60000000000002" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="260.4" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="279.2" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="298.0" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="316.8" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="335.6" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="354.40000000000003" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="373.2" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="392.0" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="410.8" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="429.6" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<rect x="448.40000000000003" y="74" width="15" height="30" rx="3" fill="#8a94ad" fill-opacity="0.18" stroke="#8a94ad" stroke-width="1"/>
+<path d="M240 108V134" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="252" y="126" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">小索引替每個 token 打分數</text>
+<path d="M16 172H464" fill="none" stroke="#2f8a57" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="16.0" y="180" width="15" height="20" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="34.8" y="156" width="15" height="44" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="53.6" y="162" width="15" height="38" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="72.4" y="186" width="15" height="14" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="91.2" y="178" width="15" height="22" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="110.0" y="153" width="15" height="47" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="128.8" y="188" width="15" height="12" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="147.6" y="182" width="15" height="18" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="166.4" y="174" width="15" height="26" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="185.20000000000002" y="159" width="15" height="41" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="204.0" y="165" width="15" height="35" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="222.8" y="191" width="15" height="9" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="241.60000000000002" y="176" width="15" height="24" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="260.4" y="185" width="15" height="15" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="279.2" y="157" width="15" height="43" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="298.0" y="180" width="15" height="20" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="316.8" y="189" width="15" height="11" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="335.6" y="161" width="15" height="39" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="354.40000000000003" y="183" width="15" height="17" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="373.2" y="177" width="15" height="23" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="392.0" y="187" width="15" height="13" rx="2" fill="#8a94ad" fill-opacity="0.2" stroke="#8a94ad" stroke-width="0"/>
+<rect x="410.8" y="164" width="15" height="36" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="429.6" y="155" width="15" height="45" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<rect x="448.40000000000003" y="152" width="15" height="48" rx="2" fill="#2f8a57" fill-opacity="0.55" stroke="#2f8a57" stroke-width="0"/>
+<text x="16" y="220" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">分數線：剛好留下 2,048 個</text>
+<path d="M240 232V256" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="16" y="280" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">所有的頭只看留下來的</text>
+<rect x="16.0" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="34.8" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="53.6" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="72.4" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="91.2" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="110.0" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="128.8" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="147.6" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="166.4" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="185.20000000000002" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="204.0" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="222.8" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="241.60000000000002" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="260.4" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="279.2" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="298.0" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="316.8" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="335.6" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="354.40000000000003" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="373.2" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="392.0" y="292" width="15" height="30" rx="3" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1" stroke-dasharray="5 4"/>
+<rect x="410.8" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="429.6" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<rect x="448.40000000000003" y="292" width="15" height="30" rx="3" fill="#2f8a57" fill-opacity="0.45" stroke="#2f8a57" stroke-width="1"/>
+<text x="16" y="352" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">分數線用「對半切」找：取中間值、數有幾個超過、再切一半。只有</text>
+<text x="16" y="371" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">比大小和加總，不用排序，也不會碰到卡上容易算錯的 int64。</text>
+<text x="16" y="390" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">GLM-5.3 每 4 層才打一次分數，其餘 3 層沿用上一次的選擇。</text>
+<text x="16" y="409" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">前文不到 2,048 個 token 時，全部都看，不用打分數。</text>
+<text x="16" y="444" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">Intel 的 vllm-gaudi 只在 decode 時挑選；Sagrada 讀 prompt 時也挑。</text>
+</svg>

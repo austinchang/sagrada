@@ -1,0 +1,522 @@
+#!/bin/bash
+# Operates one Sagrada service on a Gaudi host. Run without arguments for help.
+#
+# It only ever touches its own container (CONTAINER_NAME in .env). Containers of other services are read, to find out
+# which cards they use, and never changed.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+ENV_FILE=.env
+STATE=.state
+REPORTS=reports
+BUSY_MIB="${BUSY_MIB:-4096}"
+WAIT_S="${WAIT_S:-7200}"
+POLL_S="${POLL_S:-3}"
+ASSUME_YES=0
+
+usage() {
+    cat <<'TEXT'
+Usage: ./sagradactl COMMAND
+
+First deployment, in this order
+  cards       list the cards: index, module id, memory in use, and which container has them
+  check       check settings, cards, model and Docker; changes nothing
+  build       build the image named in .env
+  doctor      run the acceptance test on the cards in .env (needs them for itself; plan for an hour)
+              first look only, versions and operators:  ./sagradactl doctor --quick
+              every kind of model, not just the one in .env:
+              ./sagradactl doctor --models dense moe hybrid qwen4 gpt-oss glm-5
+  up          check, start or update the service, wait until it is ready, ask it a few questions
+
+Daily use
+  status      state of the service and its main figures
+  logs        follow the log
+  smoke       ask the running service a few questions
+  bench       load test, e.g.  ./sagradactl bench --concurrency 1 8 32
+              against another server:  ./sagradactl bench --url http://127.0.0.1:8005
+  soak        hours of mixed load, looking for leaks, drift and decay, e.g.  ./sagradactl soak --hours 8
+  down        stop and remove the container; image, settings and compiled graphs stay
+  rollback    go back to the settings that worked before
+
+Options: --yes   answer questions with yes
+Settings are in deploy/.env (template: .env.example).
+TEXT
+}
+
+say() { printf '%s\n' "$*"; }
+good() { printf '  ok    %s\n' "$*"; }
+warn() { printf '  WARN  %s\n' "$*"; }
+bad() { printf '  FAIL  %s\n' "$*"; FAILED=1; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+
+confirm() {
+    ((ASSUME_YES)) && return 0
+    [[ -t 0 ]] || die "$1 - run it in a terminal, or add --yes"
+    local reply
+    read -r -p "$1 [y/N] " reply
+    [[ "$reply" == [yY] ]]
+}
+
+# --- settings ---------------------------------------------------------------------------------------------------------
+
+KEYS=(MODULES MODEL_ROOT MODEL SERVED_NAME PORT BIND CONTAINER_NAME SAGRADA_API_KEY LOG_LEVEL MAX_MODEL_LEN
+      MAX_NUM_SEQS MAX_NUM_BATCHED_TOKENS MEMORY_UTILIZATION EXTRA_ARGS SAGRADA_IMAGE BASE_IMAGE RECIPE_CACHE_MB)
+
+# Reads the settings the way docker compose does, without executing anything in them.
+load_settings() {
+    [[ -f "$ENV_FILE" ]] || die "deploy/$ENV_FILE is missing; start with: cp .env.example .env"
+    local key line value
+    for key in "${KEYS[@]}"; do printf -v "$key" '%s' ""; done
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+        [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)=(.*)$ ]] || die "$ENV_FILE: cannot read this line: $line"
+        key="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
+        if [[ "$value" =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then
+            value="${BASH_REMATCH[1]}"
+        else
+            if [[ "$value" =~ ^\"([^\"]*)\"[[:space:]]*(#.*)?$ ]]; then
+                value="${BASH_REMATCH[1]}"
+            else
+                value="${value%%[[:space:]]#*}"
+                value="${value%"${value##*[![:space:]]}"}"
+            fi
+            # docker compose would put a variable of the shell in place of $NAME here.
+            [[ "$value" != *'$'* ]] || die "$ENV_FILE: put the value of $key in single quotes, it contains a \$"
+        fi
+        [[ " ${KEYS[*]} " == *" $key "* ]] || die "$ENV_FILE: unknown setting $key"
+        printf -v "$key" '%s' "$value"
+    done <"$ENV_FILE"
+    : "${CONTAINER_NAME:=sagrada}" "${PORT:=8000}" "${BIND:=0.0.0.0}"
+    for key in MODULES MODEL_ROOT MODEL SERVED_NAME SAGRADA_IMAGE; do
+        [[ -n "${!key}" ]] || die "$ENV_FILE: $key is empty"
+    done
+    for key in MODEL SERVED_NAME CONTAINER_NAME; do
+        [[ "${!key}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || die "$ENV_FILE: $key contains characters that are not allowed"
+    done
+    [[ "$PORT" =~ ^[0-9]+$ ]] || die "$ENV_FILE: PORT must be a number"
+    URL="http://$([[ "$BIND" == 0.0.0.0 ]] && echo 127.0.0.1 || echo "$BIND"):$PORT"
+}
+
+# --- cards ------------------------------------------------------------------------------------------------------------
+
+# Prints one line per card: index module used_mib total_mib driver
+query_cards() {
+    command -v hl-smi >/dev/null || die "hl-smi not found: is the Intel Gaudi driver installed on this host?"
+    hl-smi -Q index,module_id,memory.used,memory.total,driver_version -f csv,noheader |
+        awk -F, 'NF == 5 { gsub(/[ \t]/, ""); gsub(/MiB/, ""); print $1, $2, $3, $4, $5 }' | sort -n
+}
+
+# Turns MODULES into SAGRADA_CARDS and SAGRADA_INDEXES, which compose.yaml needs.
+resolve_cards() {
+    CARDS_TABLE="$(query_cards)"
+    [[ -n "$CARDS_TABLE" ]] || die "hl-smi lists no card"
+    # shellcheck disable=SC2153 # set by load_settings
+    [[ "$MODULES" =~ ^[0-7](,[0-7])*$ ]] || die "MODULES must be module ids from 0 to 7, separated by commas: $MODULES"
+    local sorted module index
+    sorted="$(tr ',' '\n' <<<"$MODULES" | sort -nu | paste -sd, -)"
+    SAGRADA_CARDS="$(tr ',' '\n' <<<"$MODULES" | wc -l | tr -d ' ')"
+    [[ "$(tr ',' '\n' <<<"$sorted" | wc -l | tr -d ' ')" == "$SAGRADA_CARDS" ]] || die "MODULES lists a card twice"
+    case "$SAGRADA_CARDS:$sorted" in
+        1:* | 2:0,1 | 2:2,3 | 2:4,5 | 2:6,7 | 4:0,1,2,3 | 4:4,5,6,7 | 8:*) ;;
+        *) die "module set $sorted is not supported by Gaudi. Two cards: 0,1 / 2,3 / 4,5 / 6,7. Four: 0,1,2,3 / 4,5,6,7" ;;
+    esac
+    SAGRADA_INDEXES=""
+    for module in ${MODULES//,/ }; do
+        index="$(awk -v m="$module" '$2 == m { print $1 }' <<<"$CARDS_TABLE")"
+        [[ -n "$index" ]] || die "there is no card with module id $module on this host"
+        SAGRADA_INDEXES+="${SAGRADA_INDEXES:+,}$index"
+    done
+    export SAGRADA_CARDS SAGRADA_INDEXES
+}
+
+# Prints "module container" for every card that a running container was given.
+claims() {
+    local id name environment devices modules item
+    for id in $(docker ps -q); do
+        name="$(docker inspect -f '{{.Name}}' "$id")"
+        environment="$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id")"
+        devices="$(sed -n 's/^HABANA_VISIBLE_DEVICES=//p' <<<"$environment" | tail -1 | tr -d ' ')"
+        modules="$(sed -n 's/^HABANA_VISIBLE_MODULES=//p' <<<"$environment" | tail -1 | tr -d ' ')"
+        [[ "$(docker inspect -f '{{.HostConfig.Runtime}}' "$id")" == habana || -n "$devices$modules" ]] || continue
+        if [[ -n "$modules" ]]; then
+            for item in ${modules//,/ }; do echo "$item ${name#/}"; done
+        elif [[ -z "$devices" || "$devices" == all ]]; then
+            awk -v n="${name#/}" '{ print $2, n }' <<<"$CARDS_TABLE"
+        else
+            for item in ${devices//,/ }; do
+                awk -v i="$item" -v n="${name#/}" '$1 == i { print $2, n }' <<<"$CARDS_TABLE"
+            done
+        fi
+    done
+}
+
+# Prints the first version number in a text, and the image that goes with a driver release. Intel publishes them on
+# Docker Hub; its old registry, vault.habana.ai, does not exist any more, and with it the images for older releases.
+release() { grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$1" | head -1 || true; }
+
+base_image_for() {
+    local tag
+    case "$1" in
+        1.24.3) tag=1.24.3-270-ptfork-2.14.1 ;;
+        1.24.2) tag=1.24.2-481-ptfork-2.13.0 ;;
+        1.24.1) tag=1.24.1-482-ptfork-2.11.0 ;;
+        *) return 0 ;;
+    esac
+    echo "intel/gaudi-pytorch-installer:$tag-ubuntu24.04"
+}
+
+say_base_image() {
+    local image
+    image="$(base_image_for "$(release "$1")")"
+    if [[ -n "$image" ]]; then
+        say "The image has to match driver $1. In .env:"
+        say "BASE_IMAGE=$image"
+    else
+        say "Intel no longer publishes an image for driver $1. Look for one that is still on this host:"
+        say "  docker images | grep -i gaudi"
+        say "or update the driver to 1.24.1 or later. A newer release may already have an image:"
+        say "  https://hub.docker.com/r/intel/gaudi-pytorch-installer/tags"
+    fi
+}
+
+cmd_cards() {
+    CARDS_TABLE="$(query_cards)"
+    local claimed="" index module used total driver
+    if docker info >/dev/null 2>&1; then
+        claimed="$(claims)"
+    else
+        say "WARN  This user cannot reach Docker, so the last column stays empty even if a container has the card."
+    fi
+    printf '%-6s %-7s %-18s %-14s %s\n' index module "memory used/total" driver container
+    while read -r index module used total driver; do
+        printf '%-6s %-7s %-18s %-14s %s\n' "$index" "$module" "$used/$total MiB" "$driver" \
+            "$(awk -v m="$module" '$1 == m { print $2 }' <<<"$claimed" | sort -u | paste -sd, -)"
+    done <<<"$CARDS_TABLE"
+    say ""
+    say_base_image "$(awk 'NR == 1 { print $5 }' <<<"$CARDS_TABLE")"
+}
+
+# --- checks -----------------------------------------------------------------------------------------------------------
+
+own_container_running() { [[ "$(docker inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null)" == true ]]; }
+
+check_docker() {
+    command -v docker >/dev/null || die "docker not found"
+    docker info >/dev/null 2>&1 || die "the Docker daemon cannot be reached: is it running, and may this user access it?"
+    docker compose version >/dev/null 2>&1 || die "docker compose (v2) is missing. On Ubuntu: sudo apt install" \
+        "docker-compose-v2, or docker-compose-plugin if Docker came from docker.com. Nothing else needs to change."
+    if grep -qx habana <<<"$(docker info -f '{{range $name, $_ := .Runtimes}}{{println $name}}{{end}}')"; then
+        good "Docker has the habana runtime"
+    else
+        bad "Docker does not know the habana runtime: install habanalabs-container-runtime and restart Docker"
+    fi
+}
+
+check_cards() {
+    local driver wanted claimed module used holder own=()
+    driver="$(awk 'NR == 1 { print $5 }' <<<"$CARDS_TABLE")"
+    wanted="$(release "$BASE_IMAGE")"
+    if [[ -z "$wanted" || "$(release "$driver")" == "$wanted" ]]; then
+        good "driver $driver"
+    else
+        bad "driver $driver and base image $wanted are different releases"
+        say_base_image "$driver"
+    fi
+    claimed="$(claims)"
+    if own_container_running; then
+        mapfile -t own < <(awk -v n="$CONTAINER_NAME" '$2 == n { print $1 }' <<<"$claimed")
+    fi
+    for module in ${MODULES//,/ }; do
+        used="$(awk -v m="$module" '$2 == m { print $3 }' <<<"$CARDS_TABLE")"
+        holder="$(awk -v m="$module" -v n="$CONTAINER_NAME" '$1 == m && $2 != n { print $2 }' <<<"$claimed" | sort -u | paste -sd, -)"
+        if [[ -n "$holder" ]]; then
+            bad "module $module belongs to the running container $holder"
+        elif [[ " ${own[*]:-} " == *" $module "* ]]; then
+            good "module $module is used by $CONTAINER_NAME itself"
+        elif ((used > BUSY_MIB)); then
+            bad "module $module has $used MiB in use by a process outside of the containers seen here"
+        else
+            good "module $module is free ($used MiB in use)"
+        fi
+    done
+}
+
+# The checkpoint on this host. MODEL can also be org/name if MODEL_ROOT is a cache of HuggingFace's tools
+# (sagrada/model/location.py finds the same directory inside the container).
+model_directory() {
+    local path="$MODEL_ROOT/$MODEL" entry="$MODEL_ROOT/models--${MODEL//\//--}" snapshots=()
+    [[ ! -e "$path" && -d "$entry" ]] && path="$entry"
+    if [[ -d "$path/snapshots" && ! -f "$path/config.json" ]]; then
+        snapshots=("$path"/snapshots/*/)
+        if [[ -f "$path/refs/main" && -d "$path/snapshots/$(<"$path/refs/main")" ]]; then
+            path="$path/snapshots/$(<"$path/refs/main")"
+        elif ((${#snapshots[@]} == 1)); then
+            path="${snapshots[0]%/}"
+        fi
+    fi
+    printf '%s\n' "$path"
+}
+
+check_model() {
+    local path root file outside="" shard missing=0
+    path="$(model_directory)"
+    if [[ ! -f "$path/config.json" ]]; then
+        bad "$path/config.json not found"
+        return
+    fi
+    # The container only gets MODEL_ROOT. Links to files elsewhere work here, but not in there.
+    root="$(realpath "$MODEL_ROOT")"
+    for file in "$path"/*; do
+        file="$(realpath "$file" 2>/dev/null)" && [[ "$file" != "$root"/* ]] && outside="$file"
+    done
+    if [[ -n "$outside" ]]; then
+        bad "$path has links to files outside of MODEL_ROOT, such as $outside: choose a MODEL_ROOT that contains both"
+        return
+    fi
+    if [[ -f "$path/model.safetensors.index.json" ]]; then
+        while read -r shard; do
+            [[ -f "$path/$shard" ]] || missing=$((missing + 1))
+        done < <(grep -oE '"[^"]+\.safetensors"' "$path/model.safetensors.index.json" | tr -d '"' | sort -u)
+        if ((missing)); then bad "$missing weight files of $path are missing"; else good "model $path"; fi
+    elif compgen -G "$path/*.safetensors" >/dev/null; then
+        good "model $path"
+    else
+        bad "$path contains no .safetensors files"
+    fi
+}
+
+check_port() {
+    if own_container_running; then
+        return
+    elif command -v ss >/dev/null && [[ -n "$(ss -Hltn "sport = :$PORT")" ]]; then
+        bad "port $PORT is in use by another program"
+    else
+        good "port $PORT is free"
+    fi
+}
+
+cmd_check() {
+    FAILED=0
+    say "Checking settings, cards and model"
+    check_docker
+    check_cards
+    check_model
+    check_port
+    if docker image inspect "$SAGRADA_IMAGE" >/dev/null 2>&1; then
+        good "image $SAGRADA_IMAGE"
+    else
+        warn "image $SAGRADA_IMAGE does not exist yet: run ./sagradactl build"
+    fi
+    ((FAILED == 0)) || die "not ready, see above; nothing was changed"
+}
+
+# --- image ------------------------------------------------------------------------------------------------------------
+
+cmd_build() {
+    [[ -n "$BASE_IMAGE" ]] || die "BASE_IMAGE is empty"
+    if docker image inspect "$SAGRADA_IMAGE" >/dev/null 2>&1; then
+        confirm "Image $SAGRADA_IMAGE exists. Replace it? A rollback could then not return to the old one." ||
+            die "nothing was changed; choose a new tag in SAGRADA_IMAGE"
+    fi
+    docker build -f Dockerfile --build-arg "BASE_IMAGE=$BASE_IMAGE" -t "$SAGRADA_IMAGE" ..
+    say "Built $SAGRADA_IMAGE"
+}
+
+need_image() {
+    docker image inspect "$SAGRADA_IMAGE" >/dev/null 2>&1 || die "image $SAGRADA_IMAGE does not exist: run ./sagradactl build"
+}
+
+say_report() {
+    if [[ -f "$REPORTS/$1" ]]; then
+        say "Report on this host: $PWD/$REPORTS/$1"
+    else
+        say "The test ended without a report (code $2)"
+    fi
+}
+
+# The kind of test model that uses the same parts of the engine as the model in .env.
+model_family() {
+    local config
+    config="$(model_directory)/config.json"
+    [[ -f "$config" ]] || return 0
+    case "$(tr -d '[:space:]' <"$config" | grep -oE '"architectures":\["[^"]+' | head -1)" in
+        *'"GptOss'*) echo gpt-oss ;;
+        *'"GlmMoeDsa'*) echo glm-5 ;;
+        *'"Qwen4'*) echo qwen4 ;;
+        *'"Qwen3_5'*) echo hybrid ;;
+        *'"Qwen3Moe'* | *'"Qwen3VLMoe'*) echo moe ;;
+        *) echo dense ;;
+    esac
+}
+
+cmd_doctor() {
+    need_image
+    own_container_running && die "$CONTAINER_NAME is running on these cards; stop it first: ./sagradactl down"
+    FAILED=0
+    check_cards
+    ((FAILED == 0)) || die "the cards are not free"
+    mkdir -p "$REPORTS"
+    local report result=0 family models=()
+    report="doctor-$(date +%Y%m%d-%H%M%S).json"
+    if [[ " $* " != *" --quick "* && " $* " != *" --models "* ]]; then
+        family="$(model_family)"
+        if [[ -n "$family" ]]; then
+            models=(--models dense)
+            [[ "$family" == dense ]] || models+=("$family")
+            say "Testing what $MODEL needs: ${models[*]:1}. './sagradactl help' shows how to test every kind of model"
+        fi
+    fi
+    docker run --rm --init --name "$CONTAINER_NAME-doctor" --runtime=habana --ipc=host --cap-add=SYS_NICE \
+        -e HABANA_VISIBLE_DEVICES="$SAGRADA_INDEXES" -e HABANA_VISIBLE_MODULES="$MODULES" \
+        -e OMPI_MCA_btl_vader_single_copy_mechanism=none -v "$PWD/$REPORTS:/reports" \
+        "$SAGRADA_IMAGE" doctor --device hpu --cards "$SAGRADA_CARDS" --json "/reports/$report" ${models[@]+"${models[@]}"} "$@" || result=$?
+    say_report "$report" "$result"
+    return "$result"
+}
+
+# --- service ----------------------------------------------------------------------------------------------------------
+
+compose() { docker compose --env-file "$ENV_FILE" -f compose.yaml "$@"; }
+
+# Prints what the server has at a path; fails unless it answers with 200. Not every host has curl.
+http_get() (
+    host="${URL#http://}" && host="${host%:*}"
+    exec 3<>"/dev/tcp/$host/$PORT" || exit 1
+    printf 'GET %s HTTP/1.0\r\nHost: %s\r\n\r\n' "$1" "$host" >&3
+    IFS= read -r -t 5 status <&3 || exit 1
+    [[ "$status" == HTTP/*" 200 "* ]] || exit 1
+    while IFS= read -r -t 5 line <&3 && [[ "$line" != $'\r' ]]; do :; done
+    timeout 10 cat <&3
+) 2>/dev/null
+
+health() { http_get /health >/dev/null; }
+
+wait_ready() {
+    local started=$SECONDS state restarts line last=""
+    say "Waiting for $CONTAINER_NAME: loading, kernel check and compiling take a while, later starts are faster"
+    while ! health; do
+        state="$(docker inspect -f '{{.State.Status}}' "$CONTAINER_NAME" 2>/dev/null || echo missing)"
+        restarts="$(docker inspect -f '{{.RestartCount}}' "$CONTAINER_NAME" 2>/dev/null || echo 0)"
+        if [[ "$state" != running && "$state" != created ]] || ((restarts > 0)); then
+            say "--- last lines of the log ---"
+            docker logs --tail 40 "$CONTAINER_NAME" 2>&1 || true
+            compose stop >/dev/null 2>&1 || true
+            return 1
+        fi
+        if ((SECONDS - started > WAIT_S)); then
+            say "still not ready after $WAIT_S s; it keeps running, see ./sagradactl logs"
+            return 1
+        fi
+        line="$(docker logs --tail 1 "$CONTAINER_NAME" 2>&1 | cut -c1-150 || true)"
+        [[ "$line" == "$last" ]] || say "  $line"
+        last="$line"
+        sleep "$POLL_S"
+    done
+    say "Ready after $((SECONDS - started)) s"
+}
+
+# Runs one of the client tools next to the service. The key goes through the environment, not the command line.
+in_image() {
+    SAGRADA_API_KEY="$SAGRADA_API_KEY" docker run --rm --network host -e SAGRADA_API_KEY --entrypoint sagrada \
+        "$SAGRADA_IMAGE" "$@"
+}
+
+cmd_smoke() { in_image smoke --url "$URL" --model "$SERVED_NAME"; }
+
+cmd_bench() { in_image bench --url "$URL" "$@"; }
+
+cmd_soak() {
+    mkdir -p "$REPORTS"
+    local report result=0
+    report="soak-$(date +%Y%m%d-%H%M%S).json"
+    SAGRADA_API_KEY="$SAGRADA_API_KEY" docker run --rm --init --name "$CONTAINER_NAME-soak" --network host \
+        -e SAGRADA_API_KEY -v "$PWD/$REPORTS:/reports" --entrypoint sagrada \
+        "$SAGRADA_IMAGE" soak --url "$URL" --json "/reports/$report" "$@" || result=$?
+    say_report "$report" "$result"
+    return "$result"
+}
+
+cmd_logs() { docker logs --tail 200 -f "$CONTAINER_NAME"; }
+
+cmd_up() {
+    cmd_check
+    need_image
+    mkdir -p "$STATE"
+    compose up -d
+    if ! wait_ready || ! cmd_smoke; then
+        say ""
+        if [[ -f "$STATE/good.env" ]]; then
+            die "the deployment failed. The previous settings are saved: ./sagradactl rollback"
+        fi
+        die "the deployment failed. Remove it with: ./sagradactl down"
+    fi
+    if [[ -f "$STATE/good.env" ]] && ! cmp -s "$ENV_FILE" "$STATE/good.env"; then
+        cp -p "$STATE/good.env" "$STATE/previous.env"
+    fi
+    cp -p "$ENV_FILE" "$STATE/good.env"
+    say ""
+    say "$SERVED_NAME answers at $URL/v1"
+}
+
+cmd_rollback() {
+    local target=""
+    if [[ -f "$STATE/good.env" ]] && ! cmp -s "$ENV_FILE" "$STATE/good.env"; then
+        target="$STATE/good.env" # the current settings never worked
+    elif [[ -f "$STATE/previous.env" ]]; then
+        target="$STATE/previous.env"
+    fi
+    [[ -n "$target" ]] || die "there are no earlier settings to go back to; ./sagradactl down removes the service"
+    say "Changes to $ENV_FILE (- now, + after):"
+    diff -U0 "$ENV_FILE" "$target" | grep -E '^[-+][A-Z]' | sed -E 's/^(.SAGRADA_API_KEY=).+/\1***/' || true
+    confirm "Restart $CONTAINER_NAME with these settings?" || die "nothing was changed"
+    cp -p "$ENV_FILE" "$ENV_FILE.before-rollback"
+    cp -p "$target" "$ENV_FILE"
+    load_settings
+    resolve_cards
+    cmd_up
+}
+
+cmd_status() {
+    docker ps -a --filter "name=^/$CONTAINER_NAME\$" --format '{{.Names}}  {{.Image}}  {{.Status}}'
+    if health; then
+        say "ready at $URL/v1, model $SERVED_NAME"
+        http_get /metrics |
+            grep -E '^sagrada_(requests_(running|waiting)|kv_cache_usage_ratio|batch_efficiency_ratio|graphs_compiled_after_warmup|engine_stalled_seconds|preemptions|generated_tokens_total)\{'
+    else
+        say "not ready"
+        return 1
+    fi
+}
+
+cmd_down() {
+    compose down
+    say "Stopped. Image, settings and compiled graphs are still there."
+}
+
+main() {
+    local arguments=() argument
+    for argument in "$@"; do
+        [[ "$argument" == --yes ]] && ASSUME_YES=1 || arguments+=("$argument")
+    done
+    local command="${arguments[0]:-help}"
+    set -- "${arguments[@]:1}"
+    case "$command" in
+        help | -h | --help)
+            usage
+            return
+            ;;
+        cards) ;;
+        build | status | smoke | bench | soak | logs) load_settings ;;
+        check | doctor | up | down | rollback)
+            load_settings
+            resolve_cards
+            ;;
+        *)
+            usage >&2
+            die "unknown command: $command"
+            ;;
+    esac
+    "cmd_$command" "$@"
+}
+
+main "$@"

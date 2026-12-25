@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 448" role="img" aria-label="卡住不動時，服務自己發現、留下線索、重新開始" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="448" rx="10" fill="#ffffff"/>
+<defs>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">卡住不動時，服務自己發現、留下線索、重新開始</text>
+<path d="M118 62V424" fill="none" stroke="#d5dae8" stroke-width="2"/>
+<text x="100" y="76" font-size="13" font-weight="600" text-anchor="end" fill="#1b2a4a">0 秒</text>
+<rect x="112" y="65" width="12" height="12" rx="6" fill="#c0442e" fill-opacity="1.0" stroke="#c0442e" stroke-width="1.25"/>
+<rect x="140" y="48" width="324" height="60" rx="8" fill="#c0442e" fill-opacity="0.1" stroke="#c0442e" stroke-width="1.5"/>
+<text x="156" y="73" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">某張卡或編譯器停住</text>
+<text x="156" y="94" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">請求沒有進度，但沒有任何錯誤訊息</text>
+<text x="100" y="156" font-size="13" font-weight="600" text-anchor="end" fill="#1b2a4a">60 秒</text>
+<rect x="112" y="145" width="12" height="12" rx="6" fill="#c08a1e" fill-opacity="1.0" stroke="#c08a1e" stroke-width="1.25"/>
+<rect x="140" y="128" width="324" height="60" rx="8" fill="#c08a1e" fill-opacity="0.1" stroke="#c08a1e" stroke-width="1.5"/>
+<text x="156" y="153" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">/health 改回 503 stalled</text>
+<text x="156" y="174" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">負載平衡器可以先把流量轉走</text>
+<text x="100" y="236" font-size="13" font-weight="600" text-anchor="end" fill="#1b2a4a">300 秒</text>
+<rect x="112" y="225" width="12" height="12" rx="6" fill="#c08a1e" fill-opacity="1.0" stroke="#c08a1e" stroke-width="1.25"/>
+<rect x="140" y="208" width="324" height="60" rx="8" fill="#c08a1e" fill-opacity="0.1" stroke="#c08a1e" stroke-width="1.5"/>
+<text x="156" y="233" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">寫下每個程序停在哪一行</text>
+<text x="156" y="254" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">之後查得出是哪張卡、卡在哪個運算</text>
+<text x="100" y="316" font-size="13" font-weight="600" text-anchor="end" fill="#1b2a4a">接著</text>
+<rect x="112" y="305" width="12" height="12" rx="6" fill="#8a94ad" fill-opacity="1.0" stroke="#8a94ad" stroke-width="1.25"/>
+<rect x="140" y="288" width="324" height="60" rx="8" fill="#8a94ad" fill-opacity="0.1" stroke="#8a94ad" stroke-width="1.5"/>
+<text x="156" y="313" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">結束引擎和所有卡的程序</text>
+<text x="156" y="334" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">進行中的請求收到清楚的錯誤</text>
+<text x="100" y="396" font-size="13" font-weight="600" text-anchor="end" fill="#1b2a4a">自動</text>
+<rect x="112" y="385" width="12" height="12" rx="6" fill="#2f8a57" fill-opacity="1.0" stroke="#2f8a57" stroke-width="1.25"/>
+<rect x="140" y="368" width="324" height="60" rx="8" fill="#2f8a57" fill-opacity="0.1" stroke="#2f8a57" stroke-width="1.5"/>
+<text x="156" y="393" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">Docker 重新啟動容器</text>
+<text x="156" y="414" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">編好的圖還在，比第一次開機快</text>
+</svg>

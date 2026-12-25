@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" role="img" aria-label="混合負載兩小時，主機記憶體後來不再增加" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="300" rx="10" fill="#ffffff"/>
+<defs>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">混合負載兩小時，主機記憶體後來不再增加</text>
+<text x="16" y="56" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">MB</text>
+<path d="M56 240H392" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="48.0" y="244" font-size="12" font-weight="400" text-anchor="end" fill="#56627f">400</text>
+<path d="M56 200H392" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="48.0" y="204" font-size="12" font-weight="400" text-anchor="end" fill="#56627f">410</text>
+<path d="M56 160H392" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="48.0" y="164" font-size="12" font-weight="400" text-anchor="end" fill="#56627f">420</text>
+<path d="M56 120H392" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="48.0" y="124" font-size="12" font-weight="400" text-anchor="end" fill="#56627f">430</text>
+<path d="M56 80H392" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="48.0" y="84" font-size="12" font-weight="400" text-anchor="end" fill="#56627f">440</text>
+<text x="56.0" y="260" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">0</text>
+<text x="140.0" y="260" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">0.5</text>
+<text x="224.0" y="260" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">1</text>
+<text x="308.0" y="260" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">1.5</text>
+<text x="392.0" y="260" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">2 小時</text>
+<path d="M56 100L84 92L112 92L140 92L168 92L196 92L224 92L252 92L280 92L308 92L336 84L364 84L392 84" fill="none" stroke="#c08a1e" stroke-width="2.5"/>
+<text x="402" y="88" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">引擎 439</text>
+<path d="M56 204L84 160L112 156L140 156L168 152L196 148L224 140L252 140L280 136L308 128L336 128L364 128L392 128" fill="none" stroke="#5b6fd0" stroke-width="2.5"/>
+<text x="402" y="132" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">API 428</text>
+<text x="16" y="286" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">26,716 個請求，0 個失敗；直軸從 400 MB 開始</text>
+</svg>

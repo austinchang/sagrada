@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 356" role="img" aria-label="卡有兩種編號，多卡一定要看 module" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="356" rx="10" fill="#ffffff"/>
+<defs>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">卡有兩種編號，多卡一定要看 module</text>
+<text x="16" y="70" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">index</text>
+<text x="16" y="118" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">module</text>
+<rect x="70" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="70" y="98" width="42" height="30" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.5"/>
+<path d="M91 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="120" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="120" y="98" width="42" height="30" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.5"/>
+<path d="M141 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="170" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="170" y="98" width="42" height="30" rx="6" fill="#c0442e" fill-opacity="0.22" stroke="#c0442e" stroke-width="1.5"/>
+<path d="M191 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="220" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="220" y="98" width="42" height="30" rx="6" fill="#c0442e" fill-opacity="0.22" stroke="#c0442e" stroke-width="1.5"/>
+<path d="M241 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="270" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="270" y="98" width="42" height="30" rx="6" fill="#c08a1e" fill-opacity="0.22" stroke="#c08a1e" stroke-width="1.5"/>
+<path d="M291 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="320" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="320" y="98" width="42" height="30" rx="6" fill="#5b6fd0" fill-opacity="0.22" stroke="#5b6fd0" stroke-width="1.5"/>
+<path d="M341 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="370" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="370" y="98" width="42" height="30" rx="6" fill="#5b6fd0" fill-opacity="0.22" stroke="#5b6fd0" stroke-width="1.5"/>
+<path d="M391 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="420" y="50" width="42" height="30" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25"/>
+<rect x="420" y="98" width="42" height="30" rx="6" fill="#c08a1e" fill-opacity="0.22" stroke="#c08a1e" stroke-width="1.5"/>
+<path d="M441 80V98" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="91" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">0</text>
+<text x="141" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">1</text>
+<text x="191" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">2</text>
+<text x="241" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">3</text>
+<text x="291" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">4</text>
+<text x="341" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">5</text>
+<text x="391" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">6</text>
+<text x="441" y="70" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">7</text>
+<text x="91" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">5</text>
+<text x="141" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">4</text>
+<text x="191" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">7</text>
+<text x="241" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">6</text>
+<text x="291" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">2</text>
+<text x="341" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">1</text>
+<text x="391" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">0</text>
+<text x="441" y="118" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">3</text>
+<text x="16" y="152" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">對應關係取自 Intel 文件的範例，你的機器會不一樣</text>
+<text x="16" y="190" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">兩張卡只能用同色的一組（module）</text>
+<rect x="16" y="202" width="106" height="34" rx="6" fill="#5b6fd0" fill-opacity="0.22" stroke="#5b6fd0" stroke-width="1.5"/>
+<rect x="130" y="202" width="106" height="34" rx="6" fill="#c08a1e" fill-opacity="0.22" stroke="#c08a1e" stroke-width="1.5"/>
+<rect x="244" y="202" width="106" height="34" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.5"/>
+<rect x="358" y="202" width="106" height="34" rx="6" fill="#c0442e" fill-opacity="0.22" stroke="#c0442e" stroke-width="1.5"/>
+<text x="69" y="224" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">0 和 1</text>
+<text x="183" y="224" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">2 和 3</text>
+<text x="297" y="224" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">4 和 5</text>
+<text x="411" y="224" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">6 和 7</text>
+<text x="16" y="262" font-size="13" font-weight="400" text-anchor="start" fill="#1b2a4a">四張卡：0 到 3，或 4 到 7。八張卡：全部。</text>
+<text x="16" y="292" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">index 重開機或重裝驅動後可能改變，module 不會。</text>
+<text x="16" y="311" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">所以設定檔填 module，sagradactl 每次啟動再換算成 index，</text>
+<text x="16" y="330" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">容器開機時還會再核對一次，拿錯卡就不啟動。</text>
+</svg>

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 432" role="img" aria-label="MXFP4：32 個數字共用一個倍率" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="432" rx="10" fill="#ffffff"/>
+<defs>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">MXFP4：32 個數字共用一個倍率</text>
+<text x="16" y="62" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">權重的一小組：32 個數字</text>
+<rect x="16" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="38" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="60" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="82" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="104" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="126" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="148" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="170" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="192" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="214" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="236" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="258" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="280" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="302" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="324" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="346" y="74" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="16" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="38" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="60" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="82" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="104" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="126" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="148" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="170" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="192" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="214" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="236" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="258" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="280" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="302" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="324" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<rect x="346" y="100" width="19" height="22" rx="3" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1"/>
+<text x="192" y="146" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">每個 4 位元</text>
+<text x="388" y="104" font-size="20" font-weight="600" text-anchor="middle" fill="#1b2a4a">×</text>
+<rect x="408" y="82" width="56" height="34" rx="5" fill="#c08a1e" fill-opacity="0.25" stroke="#c08a1e" stroke-width="1.5"/>
+<text x="436" y="104" font-size="13" font-weight="600" text-anchor="middle" fill="#1b2a4a">倍率</text>
+<text x="436" y="134" font-size="12" font-weight="400" text-anchor="middle" fill="#56627f">8 位元</text>
+<path d="M16 166H464" fill="none" stroke="#d5dae8" stroke-width="1.25"/>
+<text x="16" y="194" font-size="14" font-weight="600" text-anchor="start" fill="#1b2a4a">GPT-OSS-120B 的權重有多大</text>
+<text x="16" y="233" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">BF16</text>
+<rect x="76" y="212" width="229.32" height="32" rx="4" fill="#8a94ad" fill-opacity="0.35" stroke="#8a94ad" stroke-width="0"/>
+<text x="313.32" y="233" font-size="13" font-weight="400" text-anchor="start" fill="#1b2a4a">約 234 GB，2 張卡以上</text>
+<text x="16" y="277" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">MXFP4</text>
+<rect x="76" y="256" width="63.699999999999996" height="32" rx="4" fill="#5b6fd0" fill-opacity="0.8" stroke="#5b6fd0" stroke-width="0"/>
+<text x="212" y="277" font-size="13" font-weight="400" text-anchor="start" fill="#1b2a4a">約 65 GB，1 張卡就夠</text>
+<path d="M201.4 206V300" fill="none" stroke="#c0442e" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="201.4" y="318" font-size="12" font-weight="400" text-anchor="middle" fill="#c0442e">一張 Gaudi 3：128 GB</text>
+<text x="16" y="356" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">檔案本來就是這個格式。加上 --quantization mxfp4 就原封不動</text>
+<text x="16" y="375" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">放進卡裡，由融合運算在相乘的同時解開，數值和解開後完全相同。</text>
+<text x="16" y="394" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">不加的話，載入時解成 BF16。</text>
+<text x="16" y="418" font-size="12.5" font-weight="400" text-anchor="start" fill="#56627f">只有專家的權重用這個格式，其餘維持 BF16。</text>
+</svg>

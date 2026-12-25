@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 500" role="img" aria-label="KV cache 切成小區塊，用多少借多少" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="500" rx="10" fill="#ffffff"/>
+<defs>
+<marker id="edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94ad"/></marker>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">KV cache 切成小區塊，用多少借多少</text>
+<text x="16" y="62" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">請求 A（300 token）</text>
+<text x="16" y="122" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">請求 B（200 token）</text>
+<rect x="176" y="42" width="90" height="32" rx="6" fill="none" fill-opacity="1" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="274" y="42" width="90" height="32" rx="6" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="372" y="42" width="90" height="32" rx="6" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="176" y="102" width="90" height="32" rx="6" fill="none" fill-opacity="1" stroke="#c08a1e" stroke-width="1.25"/>
+<rect x="274" y="102" width="90" height="32" rx="6" fill="#c08a1e" fill-opacity="0.2" stroke="#c08a1e" stroke-width="1.25"/>
+<rect x="176" y="42" width="90" height="32" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.5"/>
+<rect x="176" y="102" width="90" height="32" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.5"/>
+<text x="221" y="63" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">區塊 5</text>
+<text x="319" y="63" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">區塊 9</text>
+<text x="417" y="63" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">區塊 2</text>
+<text x="221" y="123" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">區塊 5</text>
+<text x="319" y="123" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">區塊 7</text>
+<path d="M221 74V102" fill="none" stroke="#2f8a57" stroke-width="2"/>
+<text x="236" y="93" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">開頭 128 個 token 相同，共用同一塊</text>
+<text x="16" y="176" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">卡上的 KV 記憶體（每塊 128 個 token）</text>
+<rect x="16" y="190" width="82" height="36" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25" stroke-dasharray="5 4"/>
+<rect x="106" y="190" width="82" height="36" rx="6" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="196" y="190" width="82" height="36" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25" stroke-dasharray="5 4"/>
+<rect x="286" y="190" width="82" height="36" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25" stroke-dasharray="5 4"/>
+<rect x="376" y="190" width="82" height="36" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.25"/>
+<rect x="16" y="234" width="82" height="36" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25" stroke-dasharray="5 4"/>
+<rect x="106" y="234" width="82" height="36" rx="6" fill="#c08a1e" fill-opacity="0.2" stroke="#c08a1e" stroke-width="1.25"/>
+<rect x="196" y="234" width="82" height="36" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25" stroke-dasharray="5 4"/>
+<rect x="286" y="234" width="82" height="36" rx="6" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="376" y="234" width="82" height="36" rx="6" fill="none" fill-opacity="1" stroke="#d5dae8" stroke-width="1.25" stroke-dasharray="5 4"/>
+<text x="57" y="213" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">1</text>
+<text x="147" y="213" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">2</text>
+<text x="237" y="213" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">3</text>
+<text x="327" y="213" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">4</text>
+<text x="417" y="213" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">5</text>
+<text x="57" y="257" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">6</text>
+<text x="147" y="257" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">7</text>
+<text x="237" y="257" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">8</text>
+<text x="327" y="257" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">9</text>
+<text x="417" y="257" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">10</text>
+<path d="M240 276V312" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="252" y="299" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">decode 一步</text>
+<text x="16" y="336" font-size="13" font-weight="600" text-anchor="start" fill="#1b2a4a">把要讀的區塊排成一長條，一次讀完</text>
+<rect x="16" y="350" width="82" height="36" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.25"/>
+<rect x="106" y="350" width="82" height="36" rx="6" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="196" y="350" width="82" height="36" rx="6" fill="#5b6fd0" fill-opacity="0.18" stroke="#5b6fd0" stroke-width="1.25"/>
+<rect x="286" y="350" width="82" height="36" rx="6" fill="#2f8a57" fill-opacity="0.22" stroke="#2f8a57" stroke-width="1.25"/>
+<rect x="376" y="350" width="82" height="36" rx="6" fill="#c08a1e" fill-opacity="0.2" stroke="#c08a1e" stroke-width="1.25"/>
+<text x="57" y="373" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">A：5</text>
+<text x="147" y="373" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">A：9</text>
+<text x="237" y="373" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">A：2</text>
+<text x="327" y="373" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">B：5</text>
+<text x="417" y="373" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">B：7</text>
+<text x="16" y="416" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">每塊先各自算 softmax，再依請求合併成完整結果。</text>
+<text x="16" y="435" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">工作量只跟「用到幾塊」有關，跟最長的那個請求無關，</text>
+<text x="16" y="454" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">所以長短請求可以混在同一批。</text>
+<text x="16" y="484" font-size="12" font-weight="400" text-anchor="start" fill="#56627f">虛線框＝還沒借出去的區塊</text>
+</svg>

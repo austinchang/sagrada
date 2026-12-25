@@ -1,0 +1,13 @@
+Sagrada
+Copyright 2026 Austin Chang
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The engine is an independent implementation. What it does was learned from public descriptions of vLLM and from Intel's
+documentation; the following facts about the platform were taken from the source of the vLLM plugin for Intel Gaudi
+(https://github.com/vllm-project/vllm-gaudi, Apache License 2.0): the call forms of the fused operators used in
+sagrada/backend/hpu_kernels.py, the base images that go with each driver release, and the known defects of cards,
+bridge and compiler that are listed, with their places in that source, in docs/architecture.md.
+
+The test-suite can build a simulated accelerator from "OpenReg", PyTorch's sample device (BSD-3-Clause). It is
+downloaded by tests/sim/build.sh when needed and is not part of this package.
