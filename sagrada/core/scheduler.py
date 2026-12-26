@@ -60,6 +60,8 @@ class SchedulerStats:
     scheduled_tokens: int = 0
     padded_tokens: int = 0
     steps: int = 0
+    drafted_tokens: int = 0
+    accepted_tokens: int = 0
 
 
 @dataclass
@@ -85,6 +87,7 @@ class Scheduler:
         with n-gram tables."""
         self.buckets = buckets
         self.block_size = buckets.block_size
+        self.drafts = buckets.lanes > 1  # every sequence has a second row in decode steps, for a drafted token
         self.pool = pool
         self.snapshots = snapshots
         self.images = images
@@ -234,7 +237,8 @@ class Scheduler:
         for sequence in sorted(self.running, key=self._key):
             if not sequence.running or not sequence.can_decode:
                 continue
-            while sequence.running and sequence.num_blocks < sequence.blocks_for(sequence.computed + 1):
+            while sequence.running and sequence.num_blocks < sequence.blocks_for(sequence.computed + 1
+                                                                                 + sequence.uses_draft):
                 if self.pool.num_free:
                     sequence.add_block(self.pool.allocate())
                     continue
@@ -252,7 +256,9 @@ class Scheduler:
         blocks = 0
         for sequence in ready:
             used = sequence.blocks_for(sequence.computed + 1)
-            if batch and not self.buckets.fits_decode(len(batch) + 1, blocks + used):
+            if self.drafts:  # without a draft the second row is padding, which has one block
+                used += sequence.blocks_for(sequence.computed + 2) if sequence.uses_draft else 1
+            if batch and not self.buckets.fits_decode(self.buckets.lanes * (len(batch) + 1), blocks + used):
                 self._emit_decode(step, batch, blocks)
                 batch, blocks = [], 0
             batch.append(sequence)
@@ -266,15 +272,25 @@ class Scheduler:
         ready.clear()
 
     def _emit_decode(self, step: ScheduledStep, batch: list[Sequence], blocks: int) -> None:
-        bucket = self.buckets.find_decode(len(batch), blocks)
-        arrays = self._decode_arrays(bucket, batch)
+        longest = max(sequence.blocks_for(sequence.computed + 1 + sequence.uses_draft) for sequence in batch)
+        bucket = self.buckets.find_decode(self.buckets.lanes * len(batch), blocks, longest)
+        # The sequence and the index of the token in every row that is not padding.
+        lanes = {lane: (sequence, sequence.computed) for lane, sequence in enumerate(batch)}
+        if self.drafts:
+            half = bucket.batch // 2
+            for lane, sequence in enumerate(batch):
+                sequence.checked = sequence.draft if sequence.uses_draft else -1
+                if sequence.uses_draft:
+                    lanes[half + lane] = (sequence, sequence.computed + 1)
+                    self.stats.drafted_tokens += 1
+        arrays = self._decode_arrays(bucket, lanes)
         for sequence in batch:
             sequence.computed += 1
         self._emit(step, StepBatch("decode", bucket.key, arrays), batch, bucket.batch)
-        step.scheduled_tokens += len(batch)
+        step.scheduled_tokens += len(lanes)
         step.padded_tokens += bucket.batch
 
-    def _decode_arrays(self, bucket: DecodeBucket, batch: list[Sequence]) -> np.ndarray:
+    def _decode_arrays(self, bucket: DecodeBucket, lanes: dict[int, tuple[Sequence, int]]) -> np.ndarray:
         size, blocks, width = bucket.batch, bucket.blocks, self.buckets.window_blocks
         bs = self.block_size
         host_ids = np.zeros(size, dtype=np.int32)
@@ -292,15 +308,31 @@ class Scheduler:
         group_slots = np.zeros(size if self.group else 0, dtype=np.int32)
         reach = self.ngrams[0].spec.order - 1 if self.ngrams else 0
         recent = np.full((size, reach), self.ngrams[0].spec.boundary if reach else 0, dtype=np.int64)
+        half = size // 2 if self.drafts else size
+        rows[half:] += self.max_num_seqs + 1  # the second set of states
+        sources = np.full(half if self.drafts else 0, self.max_num_seqs, dtype=np.int32)
         offset = 0
-        for lane, sequence in enumerate(batch):
-            index = sequence.computed
+        for lane in range(size):
+            if lane not in lanes:
+                # A padding row reads one scratch token, which keeps its softmax well defined.
+                groups[offset] = lane
+                offset += 1
+                if width:
+                    w_last[lane, 0] = 1
+                continue
+            sequence, index = lanes[lane]
             last = index // bs
             if index < sequence.num_tokens:
                 host_ids[lane] = sequence.tokens[index]
+            elif lane >= half:
+                host_ids[lane] = sequence.draft
             else:
                 use_host[lane] = 0
             rows[lane], indices[lane], current[lane] = sequence.row, index, sequence.blocks[last]
+            if lane >= half:
+                rows[lane] += self.max_num_seqs + 1
+            elif self.drafts:
+                sources[lane] = sequence.row + sequence.state_half * (self.max_num_seqs + 1)
             positions[lane] = sequence.position(index)
             if self.group:
                 group_slots[lane] = (sequence.blocks[last] * bs + index % bs) // self.group
@@ -320,17 +352,11 @@ class Scheduler:
                 w_reads[lane, :count] = sequence.blocks[first:last + 1]
                 w_first[lane, :count] = np.maximum(lowest - starts, 0)
                 w_last[lane, :count] = np.minimum(index + 1 - starts, bs)
-        padding = size - len(batch)
-        if padding:
-            # A padding row reads one scratch token, which keeps its softmax well defined.
-            groups[offset:offset + padding] = np.arange(len(batch), size)
-            if width:
-                w_last[len(batch):, 0] = 1
         # In the order [row, n-gram layer, number of tokens, piece].
         before = np.stack([hashing.before(recent) for hashing in self.ngrams], axis=1) if reach else recent
         return np.concatenate((host_ids, use_host, rows, indices, positions, current, reads, groups, usage,
                                w_reads.ravel(), w_first.ravel(), w_last.ravel(), group_slots,
-                               before.astype(np.int32).ravel()))
+                               before.astype(np.int32).ravel(), sources))
 
     # --- prefill -------------------------------------------------------------------------------------------------
 
@@ -460,6 +486,8 @@ class Scheduler:
         context = rows[0][0].computed // self.block_size
         bucket = self.buckets.find_prefill(len(rows), longest, context)
         batch = StepBatch("prefill", bucket.key, self._prefill_arrays(bucket, rows))
+        if self.drafts:
+            batch.following = self._following(bucket, rows)
         members: list[Sequence | None] = []
         for sequence, chunk in rows:
             sequence.computed += chunk
@@ -524,6 +552,22 @@ class Scheduler:
         return np.concatenate((ids.ravel(), past, lengths, state_rows, writes.ravel(), reads.ravel(),
                                w_reads.ravel(), ngram_rows.ravel(), image_rows.ravel(), positions.ravel()))
 
+    @staticmethod
+    def _following(bucket: PrefillBucket, rows: list[tuple[Sequence, int]]) -> np.ndarray:
+        """The token after each one of the prompt, as the drafting layer needs it.
+
+        What this layer keeps for the last token of a block depends on the token behind it, which may be another one when
+        the block is found in the prefix cache. That can only spoil a guess.
+        """
+        ids = np.zeros((bucket.batch, bucket.tokens), dtype=np.int32)
+        places = np.full(bucket.batch, -1, dtype=np.int32)
+        for lane, (sequence, chunk) in enumerate(rows):
+            known = sequence.tokens[sequence.computed + 1:sequence.computed + chunk + 1]
+            ids[lane, :len(known)] = known
+            if len(known) < chunk:  # the last one is about to be sampled
+                places[lane] = len(known)
+        return np.concatenate((ids.ravel(), places))
+
     # --- prefix cache --------------------------------------------------------------------------------------------
 
     def _retire_faulty(self, sequence: Sequence) -> None:
@@ -582,6 +626,11 @@ class Scheduler:
                     floats[lane, :3] = sequence.sampling
                     floats[lane, 3] = uniform(sequence.request.seed, sequence.num_outputs + sequence.in_flight)
                     top_k[lane] = sequence.top_k
+                    if batch.kind == "decode" and self.drafts and sequence.checked >= 0:
+                        second = size // 2 + lane
+                        floats[second] = floats[lane]
+                        floats[second, 3] = uniform(sequence.request.seed, sequence.num_outputs + 1)
+                        top_k[second] = sequence.top_k
                 sequence.in_flight += 1
             batch.mode = merge_modes(modes)
             batch.floats, batch.top_k, batch.board_rows = floats, top_k, board_rows
@@ -622,15 +671,30 @@ class Scheduler:
                 events.append(TokenEvent(sequence.request_id, None, FinishReason.ERROR, error=error,
                                          refused=lane in result.refused))
                 continue
-            sequence.append(token)
-            self.stats.generated_tokens += 1
-            if not sequence.check_finished() and lane in result.guide_done:
-                sequence.finish_reason = FinishReason.STOP
-            self._register(sequence)
-            if sequence.finished:
-                self._retire(sequence)
-            events.append(
-                TokenEvent(sequence.request_id, token, sequence.finish_reason, result.logprobs.get(lane),
-                           prompt_tokens=sequence.prompt_len, cached_tokens=sequence.cached_tokens,
-                           first_scheduled=sequence.first_scheduled))
+            events.append(self._accept(sequence, token, result, lane))
+            if not self.drafts or sequence.finished:
+                continue
+            sequence.draft, sequence.state_half = int(result.drafts[lane]), 0
+            if step.plan.batches[result.index].kind == "decode" and sequence.checked == token:
+                # The draft was right, so what was sampled after it counts as well.
+                second = len(result.tokens) // 2 + lane
+                token = int(result.tokens[second])
+                if token >= 0:  # otherwise the next step reports the fault
+                    sequence.computed += 1
+                    sequence.draft, sequence.state_half = int(result.drafts[second]), 1
+                    self.stats.accepted_tokens += 1
+                    events.append(self._accept(sequence, token, result, second))
         return events
+
+    def _accept(self, sequence: Sequence, token: int, result: BatchResult, lane: int) -> TokenEvent:
+        """Adds a token to the output."""
+        sequence.append(token)
+        self.stats.generated_tokens += 1
+        if not sequence.check_finished() and lane in result.guide_done:
+            sequence.finish_reason = FinishReason.STOP
+        self._register(sequence)
+        if sequence.finished:
+            self._retire(sequence)
+        return TokenEvent(sequence.request_id, token, sequence.finish_reason, result.logprobs.get(lane),
+                          prompt_tokens=sequence.prompt_len, cached_tokens=sequence.cached_tokens,
+                          first_scheduled=sequence.first_scheduled)

@@ -23,6 +23,8 @@ FP8_MAX = float(torch.finfo(torch.float8_e4m3fn).max)
 ATTENTION_SCORE_BYTES = 2**30
 # Most comparisons between a score and a limit that a decode step makes at a time.
 _COMPARISONS = 2**24
+# Decode steps with up to this many rows, and numbers in the table of their scores, sort the scores to select groups.
+_SORTED_LANES, _SORTED_SCORES = 8, 2**18
 # Finite stand-in for -inf. A block or row that is masked out completely then yields zeros instead of NaN.
 MASKED = -1.0e30
 
@@ -236,8 +238,13 @@ def groups_for_decode(q: torch.Tensor, keys: torch.Tensor, bias: torch.Tensor, g
     best = torch.where(lanes > 0, best, 0.0).amax(dim=0).clamp_min(1e-30)  # [batch]
     age = torch.arange(blocks * count, dtype=torch.int32, device=q.device).float().view(blocks, count) / (blocks * count)
     score = _ranked(score, complete, age, best.index_select(0, owner).unsqueeze(-1))
-    limit = _lane_threshold(score, torch.zeros_like(best), best * (1 + 2 * _ZERO_BAND), owner, lanes, wanted,
-                            _GROUP_BITS)
+    batch = lanes.shape[1]
+    if batch <= _SORTED_LANES and batch * blocks * count <= _SORTED_SCORES:  # quicker for a few rows
+        table = torch.where(swap(lanes, 0, 1).unsqueeze(-1) > 0, score.unsqueeze(0), MASKED).flatten(1)
+        limit = torch.topk(table, min(wanted, table.shape[1]), dim=-1).values[:, -1].index_select(0, owner).unsqueeze(-1)
+    else:
+        limit = _lane_threshold(score, torch.zeros_like(best), best * (1 + 2 * _ZERO_BAND), owner, lanes, wanted,
+                                _GROUP_BITS)
     hidden = complete & (score < limit)
     return bias.masked_fill(hidden.unsqueeze(-1).expand(-1, -1, group).reshape(blocks, -1), MASKED)
 

@@ -12,8 +12,8 @@ from sagrada.model.spec import ModelSpec, UnsupportedModelError
 
 _PREFIXES = ("model.language_model.", "language_model.model.", "model.", "")
 _VISION = "visual."  # the image encoder
-# Parts of a checkpoint this engine has no use for: other encoders, multi-token prediction.
-_NOT_USED = ("vision_", "mtp.")
+_DRAFTS = "mtp."  # multi-token prediction
+_NOT_USED = ("vision_",)  # parts of a checkpoint this engine has no use for: other encoders
 # Matrices of which every card has a full copy.
 _COPIED = (".q_a_", ".kv_a_", ".indexer.", ".mlp.gate.", ".mlp.router.", "norm.weight", "hyper_connection", ".ple.norm",
            ".ple.conv1d")
@@ -25,6 +25,8 @@ def is_extra(name: str, spec: ModelSpec, images: bool = False) -> bool:
     prediction as if it came after the last one."""
     if _VISION in name:
         return not images
+    if _DRAFTS in name:
+        return not spec.mtp
     layer = re.search(r"\blayers\.(\d+)\.", name)
     return any(part in name for part in _NOT_USED) or (layer is not None and int(layer[1]) >= spec.num_layers)
 

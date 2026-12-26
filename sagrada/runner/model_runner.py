@@ -20,7 +20,7 @@ from sagrada.model import decoder as graphs
 from sagrada.model import vision
 from sagrada.model.checkpoint import Checkpoint
 from sagrada.model.layers import DeltaNet, IndexedAttention
-from sagrada.model.spec import ModelSpec, load_spec
+from sagrada.model.spec import ModelSpec, spec_for
 from sagrada.model.weights import weight_bytes
 from sagrada.runner.host_sampler import ContradictionError, HostSampler
 from sagrada.runner.sampling import record_tokens, sample_tokens
@@ -44,7 +44,9 @@ def make_buckets(config: EngineConfig, spec: ModelSpec, max_model_len: int, num_
     return Buckets(block_size=config.block_size, max_model_len=max_model_len, max_num_seqs=config.max_num_seqs,
                    max_prefill_chunk=config.max_prefill_chunk, max_prefill_seqs=config.max_prefill_seqs,
                    num_blocks=num_blocks, padding=config.bucket_padding,
-                   context_padding=config.context_bucket_padding, window=spec.window, max_image_patches=patches)
+                   context_padding=config.context_bucket_padding, window=spec.window, max_image_patches=patches,
+                   lanes=1 + config.speculative_tokens,
+                   plain_blocks=spec.group_index.budget // config.block_size if spec.group_index else 0)
 
 
 def copy_rows(target: torch.Tensor, target_rows: torch.Tensor, source: torch.Tensor, source_rows: torch.Tensor):
@@ -65,9 +67,10 @@ def traced_graphs() -> int:
 class PendingBatch:
     """Result of one batch; the tokens may still be on their way from the card."""
 
-    def __init__(self, result: BatchResult, copy=None, fence=None):
+    def __init__(self, result: BatchResult, copy=None, fence=None, drafts=None):
         self._result = result
         self._copy = copy
+        self._drafts = drafts
         self._fence = fence
 
     def wait(self) -> BatchResult:
@@ -80,6 +83,9 @@ class PendingBatch:
                 replaced = self._result.tokens >= 0
                 tokens[replaced] = self._result.tokens[replaced]
             self._result.tokens = tokens
+        if self._drafts is not None:
+            self._result.drafts = self._drafts.numpy().copy()
+            self._drafts = None
         return self._result
 
 
@@ -90,7 +96,7 @@ class ModelRunner:
     def __init__(self, config: EngineConfig, rank: int = 0, port: int | None = None):
         self.config = config
         self.rank = rank
-        self.spec = load_spec(config.model)
+        self.spec = spec_for(config)
         spec = self.spec
         # What some models need besides the usual: see the arguments of the same name in sagrada.model.decoder.
         self._streams = spec.streams.count if spec.streams else 1
@@ -168,12 +174,21 @@ class ModelRunner:
         usable = self.spec.has_recurrent_state and self.config.enable_prefix_caching
         return self.config.state_snapshots if usable else 0
 
+    @property
+    def _state_rows(self) -> int:
+        """Rows in the tables of recurrent states. The last row of each half is scratch space for padding; there is a
+        second half if tokens are drafted."""
+        return (self.config.max_num_seqs + 1) * (1 + self.config.speculative_tokens)
+
+    def _all_layers(self) -> list:
+        return [*self.model.layers, *([self.model.drafts.layer] if self.model.drafts is not None else [])]
+
     def _state_bytes(self) -> int:
         """Memory for the recurrent states of all running sequences, padding and snapshots."""
         element = torch.empty(0, dtype=self.dtype).element_size()
-        rows = self.config.max_num_seqs + 1
+        rows = self._state_rows
         total = 0
-        for layer in self.model.layers:
+        for layer in self._all_layers():
             if isinstance(layer.mixer, DeltaNet):
                 size = int(np.prod(layer.mixer.conv_shape)) * element + int(np.prod(layer.mixer.state_shape)) * 4
                 total += size * (rows + self.snapshots)
@@ -220,7 +235,7 @@ class ModelRunner:
                               f"({needed} blocks)")
         device, bs = self.runtime.device, self.config.block_size
         self.buckets = make_buckets(self.config, self.spec, self.max_model_len, num_blocks)
-        rows = self.config.max_num_seqs + 1  # the last row is scratch space for padding
+        rows = self._state_rows
         # Per layer: (keys, values) for attention, followed by (index entries, incomplete groups) if it has an index,
         # (compressed vectors, index keys or None) for latent attention, (convolution inputs, state) for DeltaNet.
         self.caches: list[tuple[torch.Tensor | None, ...]] = []
@@ -239,7 +254,7 @@ class ModelRunner:
                 self._saved_states.append((live, torch.zeros((self.snapshots, *shape), dtype=dtype, device=device)))
             return live
 
-        for index, (layer, spec) in enumerate(zip(self.model.layers, self.spec.layers)):
+        for index, (layer, spec) in enumerate(zip(self._all_layers(), self.spec.layers + self.spec.draft_layers)):
             mixer = layer.mixer
             if isinstance(mixer, DeltaNet):
                 self.caches.append((by_row(mixer.conv_shape, self.dtype), by_row(mixer.state_shape, torch.float32)))
@@ -264,7 +279,7 @@ class ModelRunner:
     # --- forward passes ------------------------------------------------------------------------------------------
 
     def _forward_prefill(self, bucket: PrefillBucket, packed: torch.Tensor):
-        """Returns the hidden states and the flat index of the last token of each row."""
+        """Returns the hidden states, the flat index of the last token of each row, and what the drafting layer needs."""
         model, get = self.model, self.programs.get
         pictures = (self.features[0], model.axis_share) if self.features else ()
         (h, cos, sin, slots, lengths, real, last, state_rows, resume, reads, mask, w_reads, w_mask, image_rows,
@@ -294,14 +309,15 @@ class ModelRunner:
                 h = get(graphs.feed_forward, bucket.batch * bucket.tokens)(layer, h)
             if index < len(more):
                 h = get(graphs.add_features, bucket.batch, bucket.tokens)(h, more[index], image_rows)
-        return h, last
+        return h, last, (cos, sin, slots, group_slots, reads, mask, state_rows, lengths, real)
 
-    def _forward_decode(self, bucket: DecodeBucket, packed: torch.Tensor) -> torch.Tensor:
+    def _forward_decode(self, bucket: DecodeBucket, packed: torch.Tensor):
+        """Returns the hidden states, None, and what the drafting layer needs."""
         model, get, width = self.model, self.programs.get, self.buckets.window_blocks
-        h, cos, sin, slots, real, rows, full, windowed, ids, group_slots, before = get(
+        h, cos, sin, slots, real, rows, full, windowed, ids, group_slots, before, sources = get(
             graphs.decode_inputs, *bucket.key)(model.embedding, model.cos, model.sin, self.board, packed, *bucket.key,
                                                width, self.config.block_size, self._streams, self._group,
-                                               *self._ngram_shape)
+                                               *self._ngram_shape, model.drafts is not None)
         attention = get(graphs.attention_decode, *bucket.key)
         indexed = get(graphs.indexed_decode, *bucket.key) if self._group else None
         near = get(graphs.attention_decode, bucket.batch, "window") if width else None
@@ -312,19 +328,39 @@ class ModelRunner:
         for index, (layer, spec, caches) in enumerate(zip(model.layers, self.spec.layers, self.caches)):
             if layer.ngrams is not None:
                 h = get(graphs.ngram_decode, bucket.batch)(layer.ngrams, h, ids, before, self.ngram_states[index], rows,
-                                                           real)
+                                                           real, sources)
             if spec.mixer == "deltanet":
-                h = deltanet(layer, h, *caches, rows, real)
+                h = deltanet(layer, h, *caches, rows, real, sources)
             elif spec.mixer == "latent":
                 h, chosen = latent(layer, h, cos, sin, *caches, slots, real, reads,
                                    bias if spec.selects else chosen, *owners)
             elif spec.mixer == "indexed":
-                h = indexed(layer, h, cos, sin, *caches, slots, group_slots, rows, real, *full)
+                h = indexed(layer, h, cos, sin, *caches, slots, group_slots, rows, real, *full, sources)
             elif spec.window is None:
                 h = attention(layer, h, cos, sin, *caches, slots, real, *full)
             else:
                 h = near(layer, h, cos, sin, *caches, slots, real, *windowed)
-        return h
+        return h, None, (cos, sin, slots, group_slots, rows, real, *full, sources)
+
+    def _draft(self, kind: str, bucket, h: torch.Tensor, last: torch.Tensor | None, inputs: tuple,
+               tokens: torch.Tensor | None, following: np.ndarray | None) -> torch.Tensor | None:
+        """Runs the drafting layer. ``tokens`` were sampled from these hidden states, None if there was nothing to
+        sample. Returns a guess for the token after each of them."""
+        model, get, caches = self.model, self.programs.get, self.caches[-1]
+        drafts, (cos, sin, *places) = model.drafts, inputs
+        if kind == "decode":
+            h = get(graphs.draft_decode_inputs, bucket.batch)(drafts, model.embedding, h, tokens)
+            h = get(graphs.indexed_decode, *bucket.key)(drafts.layer, h, cos, sin, *caches, *places)
+            return get(graphs.draft_tokens, kind, bucket.batch)(drafts, model.lm_head, h, None)
+        given = tokens
+        if given is None:
+            given = torch.zeros(bucket.batch, dtype=torch.int32, device=self.runtime.device)
+        h = get(graphs.draft_prefill_inputs, bucket.batch, bucket.tokens)(
+            drafts, model.embedding, h, self.runtime.to_device(following), given, bucket.batch)
+        h = get(graphs.indexed_prefill, *bucket.key, False)(drafts.layer, False, h, cos, sin, *caches, *places)
+        if tokens is None:
+            return None
+        return get(graphs.draft_tokens, kind, bucket.batch, bucket.tokens)(drafts, model.lm_head, h, last)
 
     def _encode_image(self, bucket: ImageBucket, image: ImageInput | None, rows: torch.Tensor) -> None:
         """Runs the encoder and leaves its results in the tables, in the given rows."""
@@ -388,23 +424,29 @@ class ModelRunner:
             return PendingBatch(BatchResult(step, index, None), fence=self.runtime.fence()) if self.rank == 0 else None
         if batch.kind == "prefill":
             bucket = PrefillBucket(*batch.bucket)
-            h, last = self._forward_prefill(bucket, packed)
+            h, last, inputs = self._forward_prefill(bucket, packed)
         else:
             bucket = DecodeBucket(*batch.bucket)
-            h, last = self._forward_decode(bucket, packed), None
+            h, last, inputs = self._forward_decode(bucket, packed)
         for slot, row in batch.save:
             self._copy_state(row, slot, save=True)
         if batch.mode is None:
+            if self.model.drafts is not None:
+                self._draft(batch.kind, bucket, h, last, inputs, None, batch.following)
             return PendingBatch(BatchResult(step, index, None), fence=self.runtime.fence()) if self.rank == 0 else None
 
         logits = self._logits(batch.kind, bucket, h, last)
         tokens = self._sample(logits, batch.floats, batch.top_k, batch.board_rows, batch.mode)
+        drafts = None
+        if self.model.drafts is not None:
+            drafts = self._draft(batch.kind, bucket, h, last, inputs, tokens, batch.following)
         if self.rank != 0:
             return None
         result = BatchResult(step, index, None)
         if batch.host_rows:
             self._sample_on_host(batch, logits, result, failed)
-        return PendingBatch(result, copy=self.runtime.host_copy(tokens))
+        return PendingBatch(result, copy=self.runtime.host_copy(tokens),
+                            drafts=None if drafts is None else self.runtime.host_copy(drafts))
 
     def _sample_on_host(self, batch: StepBatch, logits: torch.Tensor, result: BatchResult,
                         failed: dict[str, str]) -> None:
@@ -518,18 +560,27 @@ class ModelRunner:
             parts = [np.zeros(size, dtype=np.int32) for size in sizes]
             parts[2][:] = 1
             parts[3][:] = scratch
-            h, last = self._forward_prefill(bucket, self.runtime.to_device(np.concatenate(parts)))
+            h, last, inputs = self._forward_prefill(bucket, self.runtime.to_device(np.concatenate(parts)))
         else:
             width = self.buckets.window_blocks
             parts = [np.zeros(size, dtype=np.int32) for size in graphs.decode_sizes(
-                *bucket.key, width, self._group, *self._ngram_shape)]
+                *bucket.key, width, self._group, *self._ngram_shape, self.model.drafts is not None)]
             parts[1][:] = 1
             parts[2][:] = scratch
+            parts[14][:] = scratch
+            if self.model.drafts is not None:
+                parts[2][bucket.batch // 2:] = self._state_rows - 1
             parts[7][:] = np.minimum(np.arange(bucket.blocks), bucket.batch)
             parts[8][:] = 1
             if width:
                 parts[11].reshape(bucket.batch, width)[:, 0] = 1
-            h, last = self._forward_decode(bucket, self.runtime.to_device(np.concatenate(parts))), None
+            h, last, inputs = self._forward_decode(bucket, self.runtime.to_device(np.concatenate(parts)))
+        if self.model.drafts is not None:
+            tokens = torch.zeros(bucket.batch, dtype=torch.int32, device=self.runtime.device)
+            following = None
+            if kind == "prefill":
+                following = np.zeros(bucket.batch * bucket.tokens + bucket.batch, dtype=np.int32)
+            self._draft(kind, bucket, h, last, inputs, tokens, following)
         return self._logits(kind, bucket, h, last)
 
     def _probe(self) -> None:

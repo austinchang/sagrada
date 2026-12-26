@@ -46,6 +46,7 @@ class EngineConfig:
     max_prefill_seqs: int = 4
     max_waiting: int = 1024  # requests accepted beyond max_num_seqs; 0: no limit
     async_scheduling: bool = True
+    speculative_tokens: int = 0  # 1: the model's own prediction layer proposes a token that the next step checks
     # Seconds without any progress after which the engine is given up as stuck; 0: never.
     stall_timeout: float = 300.0
 
@@ -100,6 +101,7 @@ class EngineConfig:
         check(self.max_model_len is None or self.max_model_len >= 2, "max_model_len must be at least 2")
         check(self.num_kv_blocks is None or self.num_kv_blocks >= 2, "num_kv_blocks must be at least 2")
         check(self.state_snapshots >= 0, "state_snapshots must not be negative")
+        check(self.speculative_tokens in (0, 1), "speculative_tokens must be 0 or 1")
         check(self.max_image_tokens >= 64, "max_image_tokens must be at least 64")
         check((self.min_image_pixels or 1) >= 1 and (self.max_image_pixels or 1) >= 1,
               "the limits for the pixels of a picture must be positive")

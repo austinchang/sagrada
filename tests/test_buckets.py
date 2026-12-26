@@ -57,3 +57,19 @@ def test_steps_get_smaller_with_a_longer_context():
     for bucket in long.prefill:
         assert bucket.tokens * (bucket.tokens + bucket.context * long.block_size) <= long.MAX_PAIRS
     assert max(bucket.blocks for bucket in long.decode) <= long.MAX_DECODE_TOKENS // long.block_size
+
+
+@pytest.mark.parametrize("shape", ({}, dict(num_blocks=70), dict(max_num_seqs=16, max_model_len=8192, lanes=2),
+                                   dict(max_model_len=2048), dict(max_num_seqs=3, max_model_len=2049)))
+def test_a_row_above_the_budget_gets_a_graph_that_selects(shape):
+    """The layers select groups in all graphs with more than ``plain_blocks`` blocks per row, and in no other."""
+    buckets, rng = make(plain_blocks=16, **shape), random.Random(0)
+    warmed = set(buckets.decode)
+    for _ in range(3000):
+        rows = rng.randint(1, buckets.decode_batches[-1])
+        lengths = [rng.randint(1, rng.choice((16, buckets.blocks_per_seq))) for _ in range(rows)]
+        lengths = [min(length, buckets.blocks_per_seq) for length in lengths]
+        if buckets.fits_decode(rows, sum(lengths)):
+            bucket = buckets.find_decode(rows, sum(lengths), max(lengths))
+            assert bucket in warmed
+            assert max(lengths) <= 16 or bucket.blocks > 16 * bucket.batch

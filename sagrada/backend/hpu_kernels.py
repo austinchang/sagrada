@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import torch
 
-from sagrada.backend.kernels import ACTIVATIONS, FP8_MAX, Kernels
+from sagrada.backend.kernels import ACTIVATIONS, FP8_MAX, Kernels, swap
 from sagrada.model.spec import MXFP4_GROUP
 
 _BIAS_PLANE_LIMIT = 2**31
@@ -26,6 +26,24 @@ def _dynamic_fp8(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     scale = (largest + 1e-8) / FP8_MAX
     quantized = torch.ops.hpu.cast_to_fp8_v2(x, 1.0 / scale, False, False, torch.float8_e4m3fn)[0]
     return quantized, scale.float()
+
+
+def _fp8_pair(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """x as (first + second / 16) * scale, with both parts in FP8, [n, 2, width], and one scale per row, [n, 1].
+
+    One FP8 number has four significant bits, and products with data rounded like that are off by some 4 percent. The
+    second part holds what the first one leaves over, which makes the pair about as precise as BF16.
+    """
+    wide = x.float()
+    scale = (wide.abs().amax(dim=-1, keepdim=True) + 1e-8) / FP8_MAX
+    scaled = wide / scale
+
+    def cast(values: torch.Tensor) -> torch.Tensor:
+        return torch.ops.hpu.cast_to_fp8_v2(values.to(torch.bfloat16), None, False, False, torch.float8_e4m3fn)[0]
+
+    first = cast(scaled)
+    second = cast((scaled - torch.ops.hpu.cast_from_fp8(first, None, torch.float32)) * 16)
+    return torch.stack((first, second), dim=1), scale
 
 
 class HpuKernels(Kernels):
@@ -186,14 +204,28 @@ class HpuKernels(Kernels):
                      gate_up: torch.Tensor, down: torch.Tensor, activation: str,
                      gate_up_scale: torch.Tensor | None = None, down_scale: torch.Tensor | None = None) -> torch.Tensor:
         """The matrix engine is several times quicker with a row times a transposed matrix than with a matrix times a
-        column. The data stay in BF16: products in FP8 are quicker still, but lose as much precision as fp8_moe."""
+        column. Matrices in FP8 stay as they are and get the data in pairs of FP8 numbers: from two tokens on that is
+        quicker than BF16 (0.40 against 0.65 ms for 16 tokens of Qwen4-35B-A3B), and it is no less precise."""
         (tokens, top_k), (_, width, hidden) = expert_ids.shape, gate_up.shape
         chosen = expert_ids.to(torch.int32).flatten()
 
         def product(rows: torch.Tensor, table: torch.Tensor, matrices: tuple[int, int, int]) -> torch.Tensor:
             """rows is [n, in], and the matrices of the chosen experts are viewed as [n, out, in]."""
+            if gate_up_scale is not None and tokens > 1:
+                pair, scale = _fp8_pair(rows)
+                parts = torch.ops.hpu.fp8_gemm_v2(A=pair,
+                                                  trans_A=False,
+                                                  B=table.index_select(0, chosen).view(matrices),
+                                                  trans_B=True,
+                                                  D=None,
+                                                  out_dtype=torch.bfloat16,
+                                                  A_scale_inv=None,
+                                                  B_scale_inv=None,
+                                                  bias=None,
+                                                  accumulate=False).float()
+                return (parts[:, 0] + parts[:, 1] / 16) * scale
             picked = table.index_select(0, chosen) if gate_up_scale is None else self.fp8_rows(table, chosen, x.dtype)
-            return torch.matmul(rows.unsqueeze(1), picked.view(matrices).transpose(1, 2)).squeeze(1)
+            return torch.matmul(rows.unsqueeze(1), swap(picked.view(matrices), 1, 2)).squeeze(1)
 
         inner = product(x, gate_up, (tokens, top_k * width, hidden)).reshape(-1, width)
         if gate_up_scale is not None:

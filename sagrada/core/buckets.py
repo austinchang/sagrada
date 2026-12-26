@@ -85,7 +85,9 @@ class Buckets:
 
     def __init__(self, *, block_size: int, max_model_len: int, max_num_seqs: int, max_prefill_chunk: int,
                  max_prefill_seqs: int, num_blocks: int, padding: float, context_padding: float,
-                 window: int | None = None, max_image_patches: int = 0):
+                 window: int | None = None, max_image_patches: int = 0, lanes: int = 1, plain_blocks: int = 0):
+        """``lanes`` is the number of rows every sequence has in a decode step, and ``plain_blocks`` the number of blocks
+        up to which a sequence of a model with an index attends to everything (0: there is no such limit)."""
         if max_prefill_chunk % block_size:
             raise ValueError("the prefill chunk must be a whole number of blocks")
         self.block_size = block_size
@@ -99,7 +101,8 @@ class Buckets:
         max_context = self.blocks_per_seq - 1
         self.context_sizes = [0] + (spaced_sizes(1, max_context, 1, context_padding) if max_context else [])
         self.prefill_batches = batch_sizes(max(1, min(max_prefill_seqs, max_num_seqs)))
-        self.decode_batches = batch_sizes(max_num_seqs)
+        self.lanes = lanes
+        self.decode_batches = [lanes * size for size in batch_sizes(max_num_seqs)]
         # Blocks a windowed layer can reach: a query sees itself and window - 1 earlier tokens.
         self.window = window
         self.window_context = -(-(window - 1) // block_size) if window else 0
@@ -107,9 +110,12 @@ class Buckets:
         # Shared prefixes let the rows of one batch refer to more blocks than physically exist. The scheduler splits
         # such a batch, so the largest decode bucket only has to hold one full-length sequence plus one block for
         # every other row.
-        self.max_decode_blocks = max(self.blocks_per_seq + max_num_seqs - 1,
-                                     min(num_blocks, max_num_seqs * self.blocks_per_seq,
+        self.max_decode_blocks = max(lanes * (self.blocks_per_seq + max_num_seqs - 1),
+                                     min(lanes * num_blocks, lanes * max_num_seqs * self.blocks_per_seq,
                                          self.MAX_DECODE_TOKENS // block_size))
+        self.plain_blocks = plain_blocks if self.blocks_per_seq > plain_blocks else 0
+        if self.plain_blocks:
+            self.max_decode_blocks = max(self.max_decode_blocks, self.decode_batches[-1] * plain_blocks + 1)
         self._decode_sizes: dict[int, list[int]] = {}
         for batch in self.decode_batches:
             top = max(batch, min(self.max_decode_blocks, batch * self.blocks_per_seq))
@@ -177,10 +183,15 @@ class Buckets:
         bucket = self.find_prefill(batch, tokens, 0)
         return bucket.batch == 1 or bucket.batch * bucket.tokens <= self.max_prefill_tokens
 
-    def find_decode(self, batch: int, blocks: int) -> DecodeBucket:
-        """``blocks`` counts the real rows only; every padding row needs one block of its own."""
+    def find_decode(self, batch: int, blocks: int, longest: int = 0) -> DecodeBucket:
+        """``blocks`` counts the real rows only; every padding row needs one block of its own. ``longest`` is the number of
+        blocks of the longest row. The graphs of a model with an index leave out the selection up to ``plain_blocks``
+        per row, so as soon as one row has more, the bucket has to be larger than that."""
         size = _round_up(self.decode_batches, batch, "decode batch")
-        return DecodeBucket(size, _round_up(self._decode_sizes[size], blocks + size - batch, "decode blocks"))
+        needed = blocks + size - batch
+        if self.plain_blocks and longest > self.plain_blocks:
+            needed = max(needed, size * self.plain_blocks + 1)
+        return DecodeBucket(size, _round_up(self._decode_sizes[size], needed, "decode blocks"))
 
     def fits_decode(self, batch: int, blocks: int) -> bool:
         if batch > self.decode_batches[-1]:

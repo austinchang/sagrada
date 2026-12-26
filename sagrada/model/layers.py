@@ -329,19 +329,33 @@ class GroupIndex(nn.Module):
         return q.view(batch, -1, self.heads, self.dim), entries.view(batch, -1, self.dim)
 
     def decode(self, h: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, cache: torch.Tensor, tails: torch.Tensor,
-               slots: torch.Tensor, group_slots: torch.Tensor, rows: torch.Tensor, real: torch.Tensor) -> torch.Tensor:
-        """Adds one token per row to its group and returns its queries [batch, heads, dim]."""
+               slots: torch.Tensor, group_slots: torch.Tensor, rows: torch.Tensor, real: torch.Tensor,
+               sources: torch.Tensor | None = None) -> torch.Tensor:
+        """Adds one token per row to its group and returns its queries [batch, heads, dim]. For ``sources`` see
+        lane_windows."""
         q, keys = self._split(h, cos, sin)
         fresh = torch.cat((keys, cos.squeeze(1).float(), sin.squeeze(1).float()), dim=-1)
         added = torch.cat((keys, torch.zeros_like(fresh[:, self.dim:])), dim=-1)
         starts = (slots % self.group == 0).view(-1, 1)
-        tail = torch.where(starts, fresh, tails.index_select(0, rows) + added)
-        tail = torch.where(real.view(-1, 1), tail, 0.0)
+        if sources is None:
+            tail = torch.where(starts, fresh, tails.index_select(0, rows) + added)
+            tail = torch.where(real.view(-1, 1), tail, 0.0)
+        else:
+            tail, lanes = tails.index_select(0, sources), []
+            for begins, first, more, used in zip(*(x.chunk(2) for x in (starts, fresh, added, real.view(-1, 1)))):
+                tail = torch.where(used, torch.where(begins, first, tail + more), 0.0)
+                lanes.append(tail)
+            tail = torch.cat(lanes)
         tails.index_copy_(0, rows.to(torch.int64), tail)
         # What is stored for an incomplete group is wrong, but nobody looks at it before its last token arrives.
         sums, first_cos, first_sin = tail.split((self.dim, self.rope_dim, self.rope_dim), dim=-1)
         entries = self._entries(sums, first_cos.to(h.dtype).unsqueeze(1), first_sin.to(h.dtype).unsqueeze(1), h.dtype)
-        cache.index_copy_(0, group_slots.to(torch.int64), torch.where(real.view(-1, 1), entries, 0.0))
+        entries, group_slots = torch.where(real.view(-1, 1), entries, 0.0), group_slots.to(torch.int64)
+        if sources is None:
+            cache.index_copy_(0, group_slots, entries)
+        else:  # both tokens may belong to the same group, and the entry with the second one has to stay
+            for slot, entry in zip(group_slots.chunk(2), entries.chunk(2)):
+                cache.index_copy_(0, slot, entry)
         return q
 
     def gather(self, cache: torch.Tensor, blocks: torch.Tensor) -> torch.Tensor:
@@ -372,10 +386,13 @@ class IndexedAttention(Attention):
     def decode_indexed(self, h: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, k_cache: torch.Tensor,
                        v_cache: torch.Tensor, index_cache: torch.Tensor, tails: torch.Tensor, slots: torch.Tensor,
                        group_slots: torch.Tensor, rows: torch.Tensor, real: torch.Tensor, blocks: torch.Tensor,
-                       bias: torch.Tensor, groups: torch.Tensor, mapping: torch.Tensor) -> torch.Tensor:
+                       bias: torch.Tensor, groups: torch.Tensor, mapping: torch.Tensor,
+                       sources: torch.Tensor | None = None) -> torch.Tensor:
         index = self.index
-        q = index.decode(h, cos, sin, index_cache, tails, slots, group_slots, rows, real)
-        if blocks.shape[0] * self.block_size > index.budget:
+        q = index.decode(h, cos, sin, index_cache, tails, slots, group_slots, rows, real, sources)
+        # Nothing is hidden from a sequence whose blocks fit into the budget. If one has more, the scheduler picks a bucket
+        # that is larger than all rows together could need without: see Buckets.find_decode.
+        if blocks.shape[0] > h.shape[0] * (index.budget // self.block_size):
             bias = groups_for_decode(q, index.gather(index_cache, blocks), bias, groups, mapping,
                                      index.budget // index.group, index.group)
         return self.decode(h, cos, sin, k_cache, v_cache, slots, real, blocks, bias, groups, mapping)
@@ -563,6 +580,21 @@ def load_states(pool: torch.Tensor, rows: torch.Tensor, resume: torch.Tensor) ->
     """Saved states of the rows that continue, zeros for new sequences and padding. A product with 0 would not do: it
     lets a NaN through, and one failed sequence would then spoil every later one that gets its row."""
     return torch.where(resume.view(-1, *(1 for _ in pool.shape[1:])), pool.index_select(0, rows), 0.0)
+
+
+def lane_windows(pool: torch.Tensor, rows: torch.Tensor, real: torch.Tensor, fresh: torch.Tensor,
+                 sources: torch.Tensor | None) -> torch.Tensor:
+    """The last inputs of a convolution, [batch, reach + 1, width], from those kept in ``pool`` and the new one of every
+    row, [batch, 1, width].
+
+    With drafted tokens a sequence has two rows, one in the first half of the batch and one in the second, for a token
+    and the draft of the next one. ``sources`` then has the rows of the pool that the first ones continue from. The
+    second ones continue from the first. Both results are kept, because only later it turns out which one is needed.
+    """
+    if sources is None:
+        return torch.cat((load_states(pool, rows, real), fresh), dim=1)
+    window = torch.cat((load_states(pool, sources, real.chunk(2)[0]), *fresh.chunk(2)), dim=1)
+    return torch.cat((window[:, :-1], window[:, 1:]))
 
 
 def last_inputs(x: torch.Tensor, lengths: torch.Tensor, count: int) -> torch.Tensor:
@@ -756,18 +788,27 @@ class DeltaNet(nn.Module):
     # --- decode ----------------------------------------------------------------------------------------------
 
     def decode(self, h: torch.Tensor, conv_pool: torch.Tensor, state_pool: torch.Tensor, state_rows: torch.Tensor,
-               real: torch.Tensor) -> torch.Tensor:
-        """h is [batch, hidden], one token per row."""
+               real: torch.Tensor, sources: torch.Tensor | None = None) -> torch.Tensor:
+        """h is [batch, hidden], one token per row. For ``sources`` see lane_windows."""
         h, write_rows = h.unsqueeze(1), state_rows.to(torch.int64)
-        history = load_states(conv_pool, state_rows, real)
-        window = torch.cat((history, self.in_proj_qkv(h)), dim=1)
+        window = lane_windows(conv_pool, state_rows, real, self.in_proj_qkv(h), sources)
         conv_pool.index_copy_(0, write_rows, window[:, 1:])
         convolved = (window * swap(self.conv_weight.float(), 0, 1)).sum(dim=1, keepdim=True)
         q, k, v, beta, log_decay = self._inputs(h, F.silu(convolved))  # one token: [batch, heads, 1, dim]
 
-        state = load_states(state_pool, state_rows, real) * log_decay.exp().unsqueeze(-1)
-        update = (v - torch.matmul(k, state)) * beta.unsqueeze(-1)
-        state = state + torch.matmul(swap(k, -1, -2), update)
+        def advance(state: torch.Tensor, k: torch.Tensor, v: torch.Tensor, beta: torch.Tensor, log_decay: torch.Tensor):
+            state = state * log_decay.exp().unsqueeze(-1)
+            update = (v - torch.matmul(k, state)) * beta.unsqueeze(-1)
+            return state + torch.matmul(swap(k, -1, -2), update)
+
+        if sources is None:
+            state = advance(load_states(state_pool, state_rows, real), k, v, beta, log_decay)
+        else:
+            state, lanes = load_states(state_pool, sources, real.chunk(2)[0]), []
+            for inputs in zip(*(x.chunk(2) for x in (k, v, beta, log_decay))):
+                state = advance(state, *inputs)
+                lanes.append(state)
+            state = torch.cat(lanes)
         state_pool.index_copy_(0, write_rows, state)
         return self._output(torch.matmul(q, state), h).squeeze(1)
 
@@ -920,11 +961,12 @@ class NgramLayer(nn.Module):
         return h + (gated + F.silu(mixed).flatten(0, 1)).to(h.dtype)
 
     def decode(self, h: torch.Tensor, ids: torch.Tensor, before: torch.Tensor, pool: torch.Tensor,
-               state_rows: torch.Tensor, real: torch.Tensor) -> torch.Tensor:
-        """h is [batch, width], one token per row; ``before`` is [batch, n-gram layers, orders, PIECES]."""
+               state_rows: torch.Tensor, real: torch.Tensor, sources: torch.Tensor | None = None) -> torch.Tensor:
+        """h is [batch, width], one token per row; ``before`` is [batch, n-gram layers, orders, PIECES]. For ``sources``
+        see lane_windows."""
         rows = finish_hash(ids, before[:, self.index], *(getattr(self, name) for name in self.hash_tables))
         gated, fresh = self._gated(h, rows)
-        inputs = torch.cat((load_states(pool, state_rows, real), fresh.unsqueeze(1)), dim=1)
+        inputs = lane_windows(pool, state_rows, real, fresh.unsqueeze(1), sources)
         pool.index_copy_(0, state_rows.to(torch.int64), inputs[:, 1:])
         weight = self.conv_weight.float()
         mixed = inputs[:, 0] * weight[:, 0]
@@ -958,9 +1000,9 @@ class MoE(nn.Module):
     """Routed experts, each split across the cards along its intermediate dimension, plus an optional shared expert."""
 
     # Up to this many chosen experts, as a share of all experts, their matrices are fetched instead of going through all
-    # experts. Measured per layer on a Gaudi 3 with Qwen4-35B-A3B: 0.06, 0.32 and 0.64 ms for 1, 8 and 16 tokens, while
-    # the fused operator needs 0.8 to 1.3 ms. With 32 tokens fetching still wins, but takes twice the working memory.
-    FEW = 0.5
+    # experts. Measured per layer on a Gaudi 3 with Qwen4-35B-A3B in FP8: 0.08, 0.22, 0.40 and 0.78 ms for 1, 8, 16 and
+    # 32 tokens, while the fused operator needs 0.7 to 1.3 ms and is less precise.
+    FEW = 1.0
     LARGEST_TENSOR = 2**31  # numbers that the card can address in one tensor
 
     def __init__(self, loader: WeightLoader, kernels: Kernels, tp: TensorParallel, spec: ModelSpec, name: str):

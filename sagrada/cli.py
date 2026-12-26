@@ -120,6 +120,8 @@ def _add_engine_options(parser: argparse.ArgumentParser) -> None:
                        help="queue length from which requests are refused with 503; 0: no limit")
     batch.add_argument("--no-async-scheduling", dest="async_scheduling", action="store_false",
                        help="wait for every step before planning the next; for debugging")
+    batch.add_argument("--speculative-tokens", type=int, default=d.speculative_tokens, choices=(0, 1),
+                       help="1: let the model's own prediction layer (MTP) propose a token for every step to check")
     batch.add_argument("--stall-timeout", type=float, default=d.stall_timeout, metavar="SECONDS",
                        help="end the server if the cards make no progress for this long; 0: never")
 
@@ -206,7 +208,7 @@ def engine_config(args: argparse.Namespace) -> EngineConfig:
     from sagrada.model.location import locate
     direct = ("tokenizer", "trust_remote_code", "dtype", "quantization", "max_model_len", "device",
               "tensor_parallel_size", "kernels", "seed", "max_num_seqs", "max_num_batched_tokens", "max_prefill_seqs",
-              "max_waiting", "async_scheduling", "stall_timeout", "memory_utilization", "graph_reserved_memory", "num_kv_blocks",
+              "max_waiting", "async_scheduling", "speculative_tokens", "stall_timeout", "memory_utilization", "graph_reserved_memory", "num_kv_blocks",
               "block_size", "enable_prefix_caching", "state_snapshots", "bucket_padding", "context_bucket_padding",
               "warmup", "language_model_only", "max_image_tokens")
     return EngineConfig(model=locate(_given_model(args))[0], exec_mode="eager" if args.enforce_eager else "compile",

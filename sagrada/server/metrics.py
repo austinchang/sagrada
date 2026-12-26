@@ -82,6 +82,8 @@ class Metrics:
         self.late_compiles = gauge("graphs_compiled_after_warmup", "Should be 0; each one stalls the server")
         self.stalled = gauge("engine_stalled_seconds", "Time without progress although there is work; should be ~0")
         self.preemptions = gauge("preemptions", "Sequences preempted since start")
+        self.drafted = gauge("drafted_tokens", "Drafted tokens checked since start")
+        self.accepted = gauge("accepted_tokens", "Drafted tokens that were right")
         self.prompt_tokens = counter("prompt_tokens", "Prompt tokens processed")
         self.cached_tokens = counter("prompt_tokens_cached", "Prompt tokens served from the prefix cache")
         self.generated_tokens = counter("generated_tokens", "Tokens generated")
@@ -115,6 +117,8 @@ class Metrics:
             self.kv_usage.set(stats.kv_usage)
             self.preemptions.set(stats.preemptions)
             self.late_compiles.set(stats.late_compiles)
+            self.drafted.set(stats.drafted_tokens)
+            self.accepted.set(stats.accepted_tokens)
             if stats.padded_tokens:
                 self.padding.set(stats.scheduled_tokens / stats.padded_tokens)
         return generate_latest(self.registry) + generate_latest(self._vllm)

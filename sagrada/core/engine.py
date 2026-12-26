@@ -13,7 +13,7 @@ from sagrada.core.scheduler import NeedResults, ScheduledStep, Scheduler, TokenE
 from sagrada.core.sequence import EngineRequest, FinishReason, Sequence
 from sagrada.images import FIRST_ROW
 from sagrada.log import get_logger
-from sagrada.model.spec import load_spec
+from sagrada.model.spec import spec_for
 from sagrada.ngrams import NgramHash
 
 logger = get_logger(__name__)
@@ -32,6 +32,8 @@ class EngineStats:
     padded_tokens: int
     steps: int
     late_compiles: int
+    drafted_tokens: int = 0
+    accepted_tokens: int = 0
 
 
 class Engine:
@@ -42,7 +44,7 @@ class Engine:
     def __init__(self, config: EngineConfig):
         config.validate()
         self.config = config
-        self.spec = load_spec(config.model)
+        self.spec = spec_for(config)
         self.spec.check_tensor_parallel(config.tensor_parallel_size)  # before any worker is started
         self.max_model_len = config.resolve_max_model_len(self.spec.max_position)
         started = time.monotonic()
@@ -67,7 +69,8 @@ class Engine:
                                    max_waiting=config.max_waiting, snapshots=self.snapshots, images=self.images,
                                    max_image_tokens=config.max_image_tokens, group=index.group if index else 0,
                                    ngrams=hashes)
-        self.depth = self.PIPELINE_DEPTH if config.async_scheduling else 1
+        # With drafted tokens the length of a sequence, and so the next step, depends on the result of the last one.
+        self.depth = self.PIPELINE_DEPTH if config.async_scheduling and not config.speculative_tokens else 1
         # Issued steps with the number of batches still to be reported.
         self._pipeline: deque[list] = deque()
         # Sequences waiting for their output constraint to be compiled, each with the time at which that began.

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sagrada.config import ConfigError
 
@@ -255,6 +255,7 @@ class ModelSpec:
     group_index: GroupIndexSpec | None = None
     ngrams: NgramSpec | None = None
     vision: VisionSpec | None = None
+    mtp: bool = False  # there is a layer that predicts the token after the next one
     eos_token_ids: tuple[int, ...] = ()
     checkpoint_dtype: str = "bfloat16"
     quantization_config: dict | None = field(default=None, hash=False)
@@ -302,11 +303,19 @@ class ModelSpec:
             raise UnsupportedModelError(f"layers with different sliding windows are not supported: {sorted(windows)}")
         return windows.pop() if windows else None
 
+    @property
+    def draft_layers(self) -> tuple[LayerSpec, ...]:
+        """The prediction layer, if there is one. It is built like the layers with an index."""
+        if not self.mtp:
+            return ()
+        return next(layer for layer in self.layers if layer.mixer == "indexed" and layer.mlp == "moe"),
+
     def kv_bytes_per_token(self, dtype_size: int, tp_size: int = 1) -> int:
         """KV cache bytes per token held by one card."""
-        numbers = sum(sum(self.cache_widths(layer, tp_size)) for layer in self.layers)
+        layers = self.layers + self.draft_layers
+        numbers = sum(sum(self.cache_widths(layer, tp_size)) for layer in layers)
         if self.group_index is not None:
-            indexed = sum(layer.mixer == "indexed" for layer in self.layers)
+            indexed = sum(layer.mixer == "indexed" for layer in layers)
             numbers += -(-indexed * self.group_index.dim // self.group_index.group)
         return dtype_size * numbers
 
@@ -633,6 +642,7 @@ def build_spec(config: dict) -> ModelSpec:
         gated_attention=is_qwen35,
         attention_sinks=is_gpt_oss,
         zero_centered_norm=is_qwen35,
+        mtp="indexed" in mixers and is_moe and is_qwen4 and int(cfg.get("mtp_num_hidden_layers") or 0) == 1,
         streams=StreamsSpec(int(cfg["hc_count"]), int(cfg["hc_lowrank"])) if is_qwen4 else None,
         group_index=_group_index(cfg) if "indexed" in mixers else None,
         ngrams=_ngrams(cfg) if arch in _QWEN4_MOE and cfg.get("ple_layer_ids") else None,
@@ -646,6 +656,17 @@ def build_spec(config: dict) -> ModelSpec:
                              or config.get("torch_dtype") or "bfloat16").replace("torch.", ""),
         quantization_config=config.get("quantization_config") or cfg.get("quantization_config"),
     )
+
+
+def spec_for(config) -> ModelSpec:
+    """The spec of the configured model. It only knows of a layer that drafts tokens if that layer is to be used."""
+    spec = load_spec(config.model)
+    if not config.speculative_tokens:
+        return replace(spec, mtp=False)
+    if not spec.mtp:
+        raise UnsupportedModelError("--speculative-tokens needs a model with a layer for multi-token prediction that this "
+                                    "engine knows (Qwen4 with experts)")
+    return spec
 
 
 def load_spec(model_dir: str) -> ModelSpec:

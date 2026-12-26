@@ -125,7 +125,7 @@ class FakeDevice:
         width = self.s.buckets.window_blocks
         extra = (self.s.group, *((len(HASHES), NGRAMS.order - 1) if self.s.ngrams else (0, 0)))
         (ids, use_host, rows, positions, places, current, reads, groups, usage, w_reads, w_first, w_last, group_slots,
-         ngrams) = np.split(batch.ints, np.cumsum(decode_sizes(size, blocks, width, *extra))[:-1])
+         ngrams, _) = np.split(batch.ints, np.cumsum(decode_sizes(size, blocks, width, *extra))[:-1])
         assert list(places) == list(positions), "without pictures, a token's place is its position"
         assert groups.min() == 0 and set(range(size)) <= set(groups.tolist()), "every row needs a block"
         histories = []

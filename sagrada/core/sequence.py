@@ -57,6 +57,10 @@ class Sequence:
         self.num_blocks = 0
         self.registered = 0
         self.row = -1
+        # With drafted tokens: the guess for the token after the last one (-1 if there is none), the guess that the
+        # running step checks, and which of its two sets of recurrent states the sequence continues from.
+        self.draft = self.checked = -1
+        self.state_half = 0
         self.finish_reason: FinishReason | None = None
         self.stop_token: int | None = None
         self.preemptions = 0
@@ -149,6 +153,7 @@ class Sequence:
         """Hands the blocks back to the caller, who has to release them."""
         blocks = self.blocks.tolist()
         self.num_blocks = self.registered = self.computed = self.prefill_target = 0
+        self.draft, self.state_half = -1, 0
         return blocks
 
     # --- progress ------------------------------------------------------------------------------------------------
@@ -166,6 +171,12 @@ class Sequence:
         """Prefill is done, exactly one token is waiting to be fed, and more output is allowed."""
         return (not self.prefilling and self.total - self.computed == 1
                 and self.num_outputs + self.in_flight < self.max_tokens)
+
+    @property
+    def uses_draft(self) -> bool:
+        """Whether the next step can check the draft. What it leads to must still be allowed, and be sampled on the
+        card."""
+        return self.draft >= 0 and not self.params.needs_host and self.num_outputs + 2 <= self.max_tokens
 
     def blocks_for(self, tokens: int) -> int:
         return -(-tokens // self.block_size)

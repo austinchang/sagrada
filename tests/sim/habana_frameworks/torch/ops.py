@@ -59,6 +59,8 @@ def _cast_from_fp8(data, scale, out_dtype):
 def _fp8_gemm_v2(A, trans_A, B, trans_B, D, out_dtype, A_scale_inv, B_scale_inv, bias, accumulate):
     if A.dtype != _FP8 or B.dtype != _FP8 or trans_A or not trans_B:
         raise RuntimeError("fp8_gemm_v2: unexpected operands")
+    if B_scale_inv is None and A_scale_inv is None:
+        return torch.matmul(A.float(), B.float().transpose(-1, -2)).to(out_dtype)
     if B_scale_inv.shape != (B.shape[0],):
         raise RuntimeError(f"fp8_gemm_v2: weight scale has shape {tuple(B_scale_inv.shape)}")
     return torch.matmul(A.float() * A_scale_inv, (B.float() * B_scale_inv.view(-1, 1)).t()).to(out_dtype)

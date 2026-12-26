@@ -50,7 +50,14 @@ _PIXELS = {"size": {"shortest_edge": 512, "longest_edge": 65536}, "patch_size": 
 
 def _classes(name: str):
     import transformers as t
-    from transformers.models import qwen3_5, qwen3_5_moe, qwen3_vl, qwen3_vl_moe, qwen4, qwen4_exp, qwen4_moe
+    def family(name: str):  # not every version of transformers has them all
+        try:
+            return importlib.import_module(f"transformers.models.{name}")
+        except ModuleNotFoundError:
+            return None
+
+    qwen3_5, qwen3_5_moe, qwen3_vl, qwen3_vl_moe, qwen4, qwen4_exp, qwen4_moe = map(family, (
+        "qwen3_5", "qwen3_5_moe", "qwen3_vl", "qwen3_vl_moe", "qwen4", "qwen4_exp", "qwen4_moe"))
 
     llama3 = {"rope_type": "llama3", "rope_theta": 10000.0, "factor": 8.0, "low_freq_factor": 1.0,
               "high_freq_factor": 4.0, "original_max_position_embeddings": 64}

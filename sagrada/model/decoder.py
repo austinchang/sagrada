@@ -1,7 +1,9 @@
 """The decoder model and the graph functions executed for each bucket."""
 from __future__ import annotations
 
+import copy
 import time
+from dataclasses import replace
 
 import numpy as np
 import torch
@@ -13,7 +15,7 @@ from sagrada.backend.kernels import MASKED, Kernels
 from sagrada.core.block_pool import SCRATCH_BLOCK
 from sagrada.images import NO_IMAGE, ImageProcessor
 from sagrada.log import get_logger
-from sagrada.model.checkpoint import Checkpoint
+from sagrada.model.checkpoint import Checkpoint, CheckpointError
 from sagrada.model.layers import (MLP, Attention, DeltaNet, GatedResidual, IndexedAttention, LatentAttention, MoE,
                                   NgramLayer, Residual, RMSNorm, SwigluMoE)
 from sagrada.model.spec import LayerSpec, ModelSpec
@@ -65,6 +67,29 @@ class DecoderLayer(nn.Module):
         return not isinstance(self.mlp, MLP)
 
 
+class DraftHead(nn.Module):
+    """The layer that guesses the token after next, from the last hidden state and the next token (multi-token
+    prediction). Embedding and output matrix are those of the model."""
+
+    def __init__(self, loader: WeightLoader, kernels: Kernels, tp: TensorParallel, spec: ModelSpec, block_size: int):
+        super().__init__()
+        loader = copy.copy(loader)
+        loader.prefix = "mtp."
+        self.streams = spec.streams.count
+        self.norm_embedding = RMSNorm(loader, kernels, "pre_fc_norm_embedding", spec.norm_eps, spec.zero_centered_norm)
+        self.norm_hidden = RMSNorm(loader, kernels, "pre_fc_norm_hidden", spec.norm_eps, spec.zero_centered_norm)
+        self.from_embedding = loader.full("fc_embedding.weight")
+        self.from_hidden = loader.full("fc_hidden.weight")
+        self.layer = DecoderLayer(loader, kernels, tp, replace(spec, ngrams=None), spec.draft_layers[0], 0, block_size)
+        self.norm = GatedResidual(loader, spec, "hyper_connection_mixer", injects=False)
+
+    def enter(self, h: torch.Tensor, embedded: torch.Tensor) -> torch.Tensor:
+        """h is [tokens, width] as the last layer leaves it, ``embedded`` the token that follows each, [tokens, hidden]."""
+        token = F.linear(self.norm_embedding(embedded), self.from_embedding)
+        state = F.linear(self.norm_hidden(h).unflatten(-1, (self.streams, -1)), self.from_hidden)
+        return (token.unsqueeze(1) + state).flatten(1)
+
+
 class DecoderModel(nn.Module):
 
     def __init__(self, spec: ModelSpec, checkpoint: Checkpoint, kernels: Kernels, tp: TensorParallel,
@@ -73,6 +98,8 @@ class DecoderModel(nn.Module):
         super().__init__()
         spec.check_tensor_parallel(tp.size)
         started = time.monotonic()
+        if spec.mtp and not checkpoint.has("mtp.fc_hidden.weight"):
+            raise CheckpointError("the checkpoint has no weights for multi-token prediction; leave out --speculative-tokens")
         loader = WeightLoader(checkpoint, spec, tp.rank, tp.size, device, dtype, quantization)
         self.spec, self.dtype = spec, dtype
         # Embedding and output head are replicated. They take a few percent of a card, and in exchange no collective is
@@ -90,11 +117,13 @@ class DecoderModel(nn.Module):
             self.norm = RMSNorm(loader, kernels, "norm", spec.norm_eps, spec.zero_centered_norm)
         # Logits are computed in fp32. BF16 would round them to steps of 1/8 and more, so close candidates tie and
         # greedy decoding picks between them by token id.
-        if spec.tie_embeddings:
-            self.lm_head = loader.place(checkpoint.get(f"{loader.prefix}embed_tokens.weight"), torch.float32)
-        else:
-            self.lm_head = loader.place(checkpoint.get("lm_head.weight"), torch.float32)
+        head = checkpoint.get(f"{loader.prefix}embed_tokens.weight" if spec.tie_embeddings else "lm_head.weight")
+        # A Gaudi multiplies in BF16 several times as fast. If the matrix is no less exact in BF16 it stays that way, and
+        # output_logits computes only the candidates in fp32.
+        halves = device.type == "hpu" and torch.equal(head.to(torch.bfloat16).to(head.dtype), head)
+        self.lm_head = loader.place(head, torch.bfloat16 if halves else torch.float32)
         self._rotary_tables(loader, max_model_len)
+        self.drafts = DraftHead(loader, kernels, tp, spec, block_size) if spec.mtp else None
         self.vision = None
         if image_processor is not None:  # small enough for every card to have all of it
             self.vision = VisionModel(spec, loader, kernels, image_processor)
@@ -223,23 +252,26 @@ def _bias(visible: torch.Tensor, dtype: torch.dtype) -> torch.Tensor:
 
 
 def decode_sizes(batch: int, blocks: int, window_blocks: int, group: int = 0, ngram_layers: int = 0,
-                 ngram_orders: int = 0) -> list[int]:
+                 ngram_orders: int = 0, drafts: bool = False) -> list[int]:
     """Layout of the packed integer input of a decode step."""
     return ([batch] * 6 + [blocks] * 3 + [batch * window_blocks] * 3 + [batch if group else 0]
-            + [batch * ngram_layers * ngram_orders * PIECES])
+            + [batch * ngram_layers * ngram_orders * PIECES] + [batch // 2 if drafts else 0])
 
 
 def decode_inputs(embedding: torch.Tensor, cos_table: torch.Tensor, sin_table: torch.Tensor, board: torch.Tensor,
                   packed: torch.Tensor, batch: int, blocks: int, window_blocks: int, block_size: int,
-                  streams: int = 1, group: int = 0, ngram_layers: int = 0, ngram_orders: int = 0):
+                  streams: int = 1, group: int = 0, ngram_layers: int = 0, ngram_orders: int = 0,
+                  drafts: bool = False):
     """Expands the packed host input into everything the decode layers read.
 
     ``board`` holds the last sampled token of every running sequence on the device. Reading it here means the next
     step can be issued before the host has seen the previous token. For ``streams`` and ``group`` see prefill_inputs.
-    There are ``ngram_layers`` layers with vectors for up to ``ngram_orders`` + 1 tokens together.
+    There are ``ngram_layers`` layers with vectors for up to ``ngram_orders`` + 1 tokens together. With ``drafts`` every
+    sequence has two rows, see sagrada.model.layers.lane_windows.
     """
     (host_ids, use_host, rows, indices, positions, current, reads, groups, usage, w_reads, w_first, w_last, group_slots,
-     ngrams) = _unpack(packed, decode_sizes(batch, blocks, window_blocks, group, ngram_layers, ngram_orders))
+     ngrams, sources) = _unpack(packed, decode_sizes(batch, blocks, window_blocks, group, ngram_layers, ngram_orders,
+                                                     drafts))
     device, dtype = packed.device, cos_table.dtype
     ids = host_ids * use_host + board.index_select(0, rows) * (use_host == 0).to(torch.int32)
     h = embedding.index_select(0, ids)
@@ -263,7 +295,8 @@ def decode_inputs(embedding: torch.Tensor, cos_table: torch.Tensor, sin_table: t
         visible = (columns >= w_first.view(-1, 1)) & (columns < w_last.view(-1, 1))
         windowed = (w_reads, *table(visible, w_groups))
     return (h, cos, sin, slots, real, rows, full, windowed, ids, group_slots if group else None,
-            ngrams.view(batch, ngram_layers, ngram_orders, PIECES) if ngram_layers else None)
+            ngrams.view(batch, ngram_layers, ngram_orders, PIECES) if ngram_layers else None,
+            sources if drafts else None)
 
 
 # In a prefill step, ``whole`` says whether the feed-forward block is part of the graph.
@@ -302,10 +335,10 @@ def indexed_prefill(layer: DecoderLayer, whole: bool, h, cos, sin, k_cache, v_ca
 
 
 def indexed_decode(layer: DecoderLayer, h, cos, sin, k_cache, v_cache, index_cache, tails, slots, group_slots, rows,
-                   real, reads, bias, groups, mapping):
+                   real, reads, bias, groups, mapping, sources=None):
     x, gates = layer.around_mixer.enter(h)
     out = layer.mixer.decode_indexed(x, cos, sin, k_cache, v_cache, index_cache, tails, slots, group_slots, rows, real,
-                                     reads, bias, groups, mapping)
+                                     reads, bias, groups, mapping, sources)
     return _finish(layer, h, out, gates)
 
 
@@ -328,22 +361,55 @@ def deltanet_prefill(layer: DecoderLayer, whole: bool, h, conv_pool, state_pool,
     return _finish(layer, h, out, gates, whole)
 
 
-def deltanet_decode(layer: DecoderLayer, h, conv_pool, state_pool, state_rows, real):
+def deltanet_decode(layer: DecoderLayer, h, conv_pool, state_pool, state_rows, real, sources=None):
     x, gates = layer.around_mixer.enter(h)
-    return _finish(layer, h, layer.mixer.decode(x, conv_pool, state_pool, state_rows, real), gates)
+    return _finish(layer, h, layer.mixer.decode(x, conv_pool, state_pool, state_rows, real, sources), gates)
 
 
 def ngram_prefill(ngrams: NgramLayer, h, table_rows, pool, state_rows, resume, lengths):
     return ngrams.prefill(h, table_rows, pool, state_rows, resume, lengths)
 
 
-def ngram_decode(ngrams: NgramLayer, h, ids, before, pool, state_rows, real):
-    return ngrams.decode(h, ids, before, pool, state_rows, real)
+def ngram_decode(ngrams: NgramLayer, h, ids, before, pool, state_rows, real, sources=None):
+    return ngrams.decode(h, ids, before, pool, state_rows, real, sources)
+
+
+# How many logits per position are computed in fp32 if the output matrix is in BF16: as many as a request can ask for.
+CANDIDATES = 20
 
 
 def output_logits(norm: RMSNorm | GatedResidual, lm_head: torch.Tensor, h: torch.Tensor,
                   last: torch.Tensor | None) -> torch.Tensor:
-    """Logits in fp32 for the selected positions."""
+    """Logits in fp32 for the selected positions. With the output matrix in BF16, that goes for the best ones."""
     if last is not None:
         h = h.index_select(0, last)
-    return F.linear(norm(h).float(), lm_head)
+    h = norm(h)
+    if lm_head.dtype == torch.float32:
+        return F.linear(h.float(), lm_head)
+    logits = F.linear(h.to(lm_head.dtype), lm_head).float()
+    best = torch.topk(logits, min(CANDIDATES, logits.shape[1]), dim=-1).indices
+    rows = lm_head.index_select(0, best.to(torch.int32).flatten()).view(*best.shape, -1).float()
+    exact = torch.matmul(rows, h.float().unsqueeze(-1)).squeeze(-1)
+    return logits.scatter(1, best.to(torch.int64), exact)
+
+
+def draft_decode_inputs(drafts: DraftHead, embedding: torch.Tensor, h: torch.Tensor, tokens: torch.Tensor):
+    """What the drafting layer reads in a decode step. ``tokens`` were sampled from the same rows of h."""
+    return drafts.enter(h, embedding.index_select(0, tokens.clamp_min(0)))
+
+
+def draft_prefill_inputs(drafts: DraftHead, embedding: torch.Tensor, h: torch.Tensor, following: torch.Tensor,
+                         tokens: torch.Tensor, batch: int):
+    """The same for a prefill step. ``following`` has the token after each one of the prompt, with a zero where it was
+    only sampled just now, and then for every row the index of that place, or -1."""
+    ids, places = following.split((following.shape[0] - batch, batch))
+    columns = torch.arange(ids.shape[0] // batch, dtype=torch.int32, device=ids.device).view(1, -1)
+    sampled = (columns == places.view(-1, 1)).to(torch.int32) * tokens.clamp_min(0).view(-1, 1)
+    return drafts.enter(h, embedding.index_select(0, ids + sampled.flatten()))
+
+
+def draft_tokens(drafts: DraftHead, lm_head: torch.Tensor, h: torch.Tensor, last: torch.Tensor | None) -> torch.Tensor:
+    """The most likely tokens, in int32. In a prefill step only the last positions run the feed-forward block."""
+    if last is not None:
+        h = feed_forward(drafts.layer, h.index_select(0, last))
+    return F.linear(drafts.norm(h).to(lm_head.dtype), lm_head).argmax(dim=-1).to(torch.int32)

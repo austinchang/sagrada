@@ -39,6 +39,8 @@ class StepBatch:
     top_k: np.ndarray | None = None
     board_rows: np.ndarray | None = None
     host_rows: list[tuple[int, str]] = field(default_factory=list)
+    # In a prefill step of a model that drafts tokens: see draft_prefill_inputs in sagrada.model.decoder.
+    following: np.ndarray | None = None
     # Recurrent state snapshots, as (snapshot slot, sequence row) pairs.
     restore: list[tuple[int, int]] = field(default_factory=list)
     save: list[tuple[int, int]] = field(default_factory=list)
@@ -67,6 +69,7 @@ class BatchResult:
     step: int
     index: int
     tokens: np.ndarray | None
+    drafts: np.ndarray | None = None  # guesses for the tokens after those
     logprobs: dict[int, TokenLogprobs] = field(default_factory=dict)
     # Rows whose constrained output is complete.
     guide_done: list[int] = field(default_factory=list)
