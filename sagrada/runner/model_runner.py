@@ -285,7 +285,8 @@ class ModelRunner:
         (h, cos, sin, slots, lengths, real, last, state_rows, resume, reads, mask, w_reads, w_mask, image_rows,
          group_slots, ngram_rows) = get(graphs.prefill_inputs, *bucket.key)(
              model.embedding, model.cos, model.sin, packed, *bucket.key, self.buckets.window or 0,
-             self.config.block_size, self._streams, self._group, self._ngram_tables, *pictures)
+             self.config.block_size, self._streams, self._group, self._ngram_tables,
+             self.buckets.own_keys(bucket.tokens, bucket.context), *pictures)
         chosen = mask  # layers with an index choose from everything, the others take over the last choice
         more, rows = self.features[1:], (bucket.batch, bucket.tokens)
         for index, (layer, spec, caches) in enumerate(zip(model.layers, self.spec.layers, self.caches)):

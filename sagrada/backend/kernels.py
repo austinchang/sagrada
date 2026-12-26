@@ -25,6 +25,8 @@ ATTENTION_SCORE_BYTES = 2**30
 _COMPARISONS = 2**24
 # Decode steps with up to this many rows, and numbers in the table of their scores, sort the scores to select groups.
 _SORTED_LANES, _SORTED_SCORES = 8, 2**18
+# Most queries that get keys and values of their own at a time. With more of them each one takes longer.
+_OWN_KEYS_QUERIES = 1024
 # Finite stand-in for -inf. A block or row that is masked out completely then yields zeros instead of NaN.
 MASKED = -1.0e30
 
@@ -220,6 +222,78 @@ def groups_for_prompt(q: torch.Tensor, keys: torch.Tensor, mask: torch.Tensor | 
         visible = seen & ~hidden
         parts.append(torch.zeros_like(visible, dtype=keys.dtype).masked_fill(~visible, float("-inf")))
     return torch.cat(parts, dim=1).unsqueeze(1)
+
+
+def _best(score: torch.Tensor, wanted: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """The ``wanted`` highest scores [queries, wanted] of every row and their columns, in any order.
+
+    Sorting a long row is slow. The best entries are all in the cells with the best maximum, so it takes two short ones:
+    of the maxima of all cells, and of the entries in the chosen cells.
+    """
+    queries, count = score.shape
+    cell = 1
+    while cell * cell * wanted < count and count % (2 * cell) == 0:
+        cell *= 2
+    if cell == 1 or count // cell <= wanted:
+        values, columns = torch.topk(score, wanted, dim=-1)
+        return values, columns.to(torch.int32)
+    cells = torch.topk(score.view(queries, -1, cell).amax(dim=-1), wanted, dim=-1).indices.to(torch.int32)
+    inside = torch.arange(cell, dtype=torch.int32, device=score.device)
+    columns = (cells.unsqueeze(-1) * cell + inside).flatten(1)
+    values, chosen = torch.topk(torch.gather(score, 1, columns.to(torch.int64)), wanted, dim=-1)
+    return values, torch.gather(columns, 1, chosen)
+
+
+def attention_over_groups(kernels: Kernels, index_q: torch.Tensor, entries: torch.Tensor, q: torch.Tensor,
+                          k_cache: torch.Tensor, v_cache: torch.Tensor, places: torch.Tensor, past: torch.Tensor,
+                          length: torch.Tensor, wanted: int, group: int) -> torch.Tensor:
+    """The attention of a prefill step for one sequence, with the choice of :func:`groups_for_prompt`.
+
+    Every query gets only the keys and values it sees. That takes as long in any context, while a masked table for all
+    queries together, which is quicker in a short one, grows with it. What remains are the scores of the groups.
+
+    index_q is [queries, index heads, index dim], entries [groups, index dim] and q [queries, heads, dim]. ``places`` says
+    where in the caches each group is: first those of the context, of which the first ``past`` [1] tokens are real, then
+    those of the chunk itself, which has ``length`` [1] tokens and is in the caches already. Returns [queries, heads, dim].
+    """
+    queries, heads, dim = q.shape
+    count, device = entries.shape[0], q.device
+    before = count - queries // group  # groups in front of the chunk
+    columns = swap(entries, 0, 1).float()
+    number = torch.arange(count, dtype=torch.int32, device=device)
+    age = number.float() / count
+    # The position in the chunk of the last token of each group. Those of the context are in front of all queries.
+    ends = (number - before) * group + group - 1
+    ends = torch.where(number < before, torch.where(number * group < past, -1, queries), ends)
+    ends = torch.where(ends < length, ends, queries)
+    inside = torch.arange(group, dtype=torch.int32, device=device).view(1, -1)
+
+    def rows(cache: torch.Tensor, chosen: torch.Tensor) -> torch.Tensor:
+        taken = cache.view(-1, group * cache[0].numel()).index_select(0, chosen.flatten())
+        return swap(taken.view(chosen.shape[0], -1, *cache.shape[1:]), 1, 2)
+
+    # A table of scores for all index heads at a time has to fit as well.
+    size = min(_OWN_KEYS_QUERIES, max(1, ATTENTION_SCORE_BYTES // (2 * index_q.shape[1] * count)))
+    parts = []
+    for start in range(0, queries, size):
+        stop = min(start + size, queries)
+        some = stop - start
+        score = torch.matmul(index_q[start:stop].reshape(-1, index_q.shape[2]).float(), columns)
+        score = F.relu(score).view(some, -1, count).sum(dim=1)
+        position = torch.arange(start, stop, dtype=torch.int32, device=device).view(-1, 1)
+        complete = ends.view(1, -1) <= position
+        best = torch.where(complete, score, 0.0).amax(dim=-1, keepdim=True).clamp_min(1e-30)
+        values, chosen = _best(_ranked(score, complete, age, best), wanted)
+        # The tokens up to the query of its own group, unless that is complete and one of the others.
+        own = before + torch.div(position, group, rounding_mode="floor")
+        last = position % group
+        visible = torch.cat(((values > MASKED / 2).unsqueeze(-1).expand(-1, -1, group).reshape(some, -1),
+                             (inside <= last) & ((last < group - 1) | (position >= length))), dim=1)
+        bias = torch.zeros_like(visible, dtype=q.dtype).masked_fill(~visible, float("-inf")).view(some, 1, 1, -1)
+        taken = places.index_select(0, torch.cat((chosen, own), dim=1).flatten()).view(some, -1)
+        out = kernels.prompt_attention(q[start:stop].unsqueeze(2), rows(k_cache, taken), rows(v_cache, taken), bias, None)
+        parts.append(out.reshape(some, heads, -1))
+    return torch.cat(parts)
 
 
 def groups_for_decode(q: torch.Tensor, keys: torch.Tensor, bias: torch.Tensor, groups: torch.Tensor,

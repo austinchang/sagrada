@@ -25,6 +25,12 @@ def spaced_sizes(first: int, last: int, step: int, padding: float) -> list[int]:
     return sizes
 
 
+def own_keys(tokens: int, budget: int) -> bool:
+    """Whether the queries of a prefill step over so many tokens, context included, get only the keys their index has
+    chosen. In a shorter context one masked table for all of them is quicker."""
+    return tokens > 14 * budget
+
+
 def batch_sizes(largest: int) -> list[int]:
     """1, 2, 4, 8, then in steps of a quarter to a half of the size: 12, 16, 24, 32, 48, 64, ..."""
     sizes, size = [], 1
@@ -79,7 +85,8 @@ class Buckets:
 
     # The largest graphs decide how much memory has to stay free. A prefill step compares every query with every token
     # before it, and a decode step reads all blocks of its sequences, so both are kept at the size that 4096 queries and
-    # 32 sequences have with a context of 32K. With a longer context the steps get smaller instead.
+    # 32 sequences have with a context of 32K. With a longer context the steps get smaller instead. An index spares the
+    # queries that comparison, so there the prefill steps keep their size.
     MAX_PAIRS = 160 * 2**20
     MAX_DECODE_TOKENS = 2**20
 
@@ -166,9 +173,17 @@ class Buckets:
         """How many tokens a prefill step may have behind so many blocks of context."""
         if not context_blocks:
             return self.max_prefill_tokens
-        context = _round_up(self.context_sizes, context_blocks, "context") * self.block_size
-        fitting = [size for size in self.context_token_sizes if size * (size + context) <= self.MAX_PAIRS]
+        blocks = _round_up(self.context_sizes, context_blocks, "context")
+        context = blocks * self.block_size
+        fitting = [size for size in self.context_token_sizes
+                   if size * (size + context) <= self.MAX_PAIRS or self.own_keys(size, blocks)]
         return fitting[-1] if fitting else self.context_token_sizes[0]
+
+    def own_keys(self, tokens: int, context_blocks: int) -> bool:
+        """See the function of the same name."""
+        block = self.block_size
+        return bool(self.plain_blocks and context_blocks) and own_keys(tokens + context_blocks * block,
+                                                                       self.plain_blocks * block)
 
     def largest_chunk(self, limit: int, with_context: bool) -> int:
         """The largest prefill size up to ``limit``; 0 if there is none. Such a chunk needs no padding."""

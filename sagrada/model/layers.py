@@ -12,8 +12,9 @@ import torch.nn.functional as F
 from torch import nn
 
 from sagrada.backend.distributed import TensorParallel
-from sagrada.backend.kernels import (ACTIVATIONS, Kernels, block_attention, fp8_quantize, groups_for_decode,
-                                     groups_for_prompt, mxfp4_decode, select_for_decode, select_for_prompt, swap)
+from sagrada.backend.kernels import (ACTIVATIONS, Kernels, attention_over_groups, block_attention, fp8_quantize,
+                                     groups_for_decode, groups_for_prompt, mxfp4_decode, select_for_decode,
+                                     select_for_prompt, swap)
 from sagrada.model.checkpoint import CheckpointError
 from sagrada.model.spec import MXFP4_GROUP, DeltaNetSpec, GroupIndexSpec, LatentSpec, ModelSpec, MoeSpec, NgramSpec
 from sagrada.model.weights import WeightLoader, split_groups, split_range
@@ -379,6 +380,14 @@ class IndexedAttention(Attention):
         if context is not None:
             past = index.gather(index_cache, context).view(batch, -1, index.dim)
             entries = torch.cat((past, entries), dim=1)
+        if mask is not None and mask.dim() == 1:  # only the number of tokens in the context: see prefill_inputs
+            wide, k, v, gate = self._project(h, cos, sin)
+            self._store(k_cache, v_cache, slots, real, k, v)
+            inside = torch.arange(index.per_block, dtype=torch.int32, device=h.device)
+            places = torch.cat(((context.view(-1, 1) * index.per_block + inside).flatten(), group_slots))
+            out = attention_over_groups(self.kernels, q[0], entries[0], wide, k_cache, v_cache, places, mask, lengths,
+                                        index.budget // index.group, index.group)
+            return self._finish(out, gate)
         if entries.shape[1] * index.group > index.budget:
             mask = groups_for_prompt(q, entries, mask, index.budget // index.group, index.group)
         return self.prefill(h, cos, sin, k_cache, v_cache, slots, context, mask, lengths, real)

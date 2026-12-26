@@ -16,8 +16,8 @@ from dataclasses import dataclass
 
 import torch
 
-from sagrada.backend.kernels import (FP8_MAX, MASKED, Kernels, fp8_quantize, groups_for_decode, groups_for_prompt,
-                                     select_for_decode, select_for_prompt, swap)
+from sagrada.backend.kernels import (FP8_MAX, MASKED, Kernels, attention_over_groups, fp8_quantize, groups_for_decode,
+                                     groups_for_prompt, select_for_decode, select_for_prompt, swap)
 from sagrada.backend.runtime import Runtime
 from sagrada.config import ConfigError, EngineConfig
 from sagrada.log import get_logger
@@ -255,6 +255,16 @@ def _graph_cases(features: Collection[str]):
         yield "sparse attention: the right groups of the context are chosen", (
             rand(2, 48, 4, 32), keys, rand(7, block // 4, 32), torch.zeros(7, block).masked_fill(hidden, MASKED), groups,
             (groups.view(-1, 1) == torch.arange(2).view(1, -1)).to(torch.bfloat16)), (prompt_groups, decode_groups)
+
+        def own_keys(entries, index_q, q, k_cache, v_cache, places, past, length):
+            return attention_over_groups(plain, index_q, entries, q, k_cache, v_cache, places, past, length, 5, 4)
+
+        plain, entries = Kernels(), rand(112, 32)
+        entries[::3] = 0
+        yield "sparse attention: every query gets the keys of its own groups", (
+            entries, rand(64, 4, 32), rand(64, 8, 32), rand(800, 2, 32), rand(800, 2, 32),
+            torch.randperm(200, generator=generator)[:112].to(torch.int32), torch.tensor([352], dtype=torch.int32),
+            torch.tensor([64], dtype=torch.int32)), (own_keys,)
 
     if "ngrams" in features:
         from sagrada.model.layers import finish_hash, hash_tables

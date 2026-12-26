@@ -182,13 +182,14 @@ def prefill_sizes(batch: int, tokens: int, context: int, window_context: int, bl
 
 def prefill_inputs(embedding: torch.Tensor, cos_table: torch.Tensor, sin_table: torch.Tensor, packed: torch.Tensor,
                    batch: int, tokens: int, context: int, window_context: int, window: int, block_size: int,
-                   streams: int = 1, group: int = 0, ngram_tables: int = 0, features: torch.Tensor | None = None,
-                   axis_share: torch.Tensor | None = None):
+                   streams: int = 1, group: int = 0, ngram_tables: int = 0, own_keys: bool = False,
+                   features: torch.Tensor | None = None, axis_share: torch.Tensor | None = None):
     """Expands the packed host input into everything the prefill layers read.
 
     ``streams`` says how many copies of the hidden state the model has, ``group`` how many tokens share an entry of its
-    index, and ``ngram_tables`` how many n-gram vectors belong to a token. ``features`` is the table with the encoder's
-    results, for models that can see.
+    index, and ``ngram_tables`` how many n-gram vectors belong to a token. With ``own_keys`` the attention needs no mask,
+    and the number of tokens in the context takes its place. ``features`` is the table with the encoder's results, for
+    models that can see.
     """
     ids, past, lengths, state_rows, writes, reads, window_reads, ngram_rows, *pictures = _unpack(
         packed, prefill_sizes(batch, tokens, context, window_context, block_size, features is not None, ngram_tables))
@@ -222,8 +223,8 @@ def prefill_inputs(embedding: torch.Tensor, cos_table: torch.Tensor, sin_table: 
     # Padding sees itself. A row that sees nothing at all is NaN after the softmax of the fused kernel.
     query, key = offsets.view(1, -1, 1), offsets.view(1, 1, -1)
     visible = ((key <= query) & (key < lengths.view(-1, 1, 1))) | (key == query)
-    mask = None
-    if context:
+    mask = past if own_keys else None
+    if context and not own_keys:
         columns = torch.arange(context * block_size, dtype=torch.int32, device=device).view(1, 1, -1)
         before = (columns < past.view(-1, 1, 1)).expand(batch, tokens, -1)
         mask = _bias(torch.cat((before, visible), dim=-1), cos_table.dtype)
