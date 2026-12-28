@@ -1,6 +1,6 @@
 """Draws the figures of the documentation.
 
-    python docs/figures.py            writes docs/img/*.svg
+    python docs/figures.py            writes docs/img/*.svg, and docs/en/img/*.svg for the figures in ENGLISH
     python docs/figures.py --jsx DIR  writes the same drawings as modules for a Claude Doc
 
 Every figure is 480 units wide, so its text stays readable on a phone.
@@ -570,6 +570,52 @@ def mxfp4() -> Figure:
 FIGURES = (overview, batching, paged, overlap, buckets, selfcheck, deploy, modules, watchdog, memory, latent, sparse,
            mxfp4)
 
+# The words of the figures that README.en.md shows. A label without a translation is an error.
+ENGLISH = {
+    overview: {
+        "一個請求經過三層程序，每張卡一個 worker": "Three layers of processes, one worker per card",
+        "用戶端：LiteLLM、OpenAI SDK": "Clients: LiteLLM, OpenAI SDK",
+        "HTTP / SSE 串流": "HTTP / SSE streaming",
+        "API 程序": "API process",
+        "把文字切成 token、套聊天範本、檢查參數": "Tokenizes text, applies the chat template, checks parameters",
+        "把 token 還原成文字、判斷停止字串": "Turns tokens back into text, detects stop strings",
+        "拆出思考內容與工具呼叫、累計監控指標": "Separates reasoning and tool calls, collects metrics",
+        "新請求、取消": "Requests, cancellations",
+        "產生的 token": "Generated tokens",
+        "引擎程序": "Engine process",
+        "排程：每一步決定誰做 prefill、誰做 decode": "Schedules who does prefill and who does decode in each step",
+        "管理 KV 區塊、prefix cache、滿了就先讓位": "Manages KV blocks and prefix cache, preempts when full",
+        "把整步計畫一次送給所有卡": "Sends the plan of a whole step to all cards at once",
+        "步驟計畫（純整數陣列）": "Step plan (plain integer arrays)",
+        "卡 0": "Card 0", "卡 1": "Card 1", "卡 2": "Card 2", "卡 3": "Card 3",
+        "1/4 模型＋取樣": "1/4 + sampling",
+        "1/4 模型": "1/4 of model",
+        "HCCL：每層把各卡算的一部分加總": "HCCL: adds up the parts from all cards in every layer",
+    },
+    deploy: {
+        "部署順序：每一關過了才往下走": "Deployment order: each step must pass first",
+        "列出每張卡的 index、module 與誰在用": "Lists the index, module and current user of each card",
+        "檢查設定、驅動、模型檔、卡有沒有空；不改任何東西": "Checks settings, driver, model and cards; changes nothing",
+        "在 Intel 官方映像上裝好引擎": "Installs the engine on top of Intel's official image",
+        "上機驗收：運算比對、試跑小模型、多卡加總": "Tests on the card: operations, a small model, multi-card sums",
+        "啟動、等待就緒、自動問幾題確認": "Starts, waits until ready, asks a few test questions",
+        "都通過": "All passed",
+        "失敗": "Failed",
+        "上線": "Live",
+        "把這份設定記為「可用」": "Saves these settings as good",
+        "回到上一份可用設定": "Restores the last good settings",
+        "整個過程只動自己的容器，不會碰其他服務。": "Only its own container is changed; other services are not touched.",
+    },
+}
+
+
+def english(make) -> Figure:
+    figure, words = make(), ENGLISH[make]
+    figure.title = words[figure.title]
+    figure.parts = [(*part[:2], part[2] if part[2].isascii() else words[part[2]], *part[3:]) if part[0] == "text" else part
+                    for part in figure.parts]
+    return figure
+
 
 def main() -> None:
     here = os.path.dirname(os.path.abspath(__file__))
@@ -582,6 +628,10 @@ def main() -> None:
     for make in FIGURES:
         with open(os.path.join(here, "img", f"{make.__name__}.svg"), "w", encoding="utf-8") as handle:
             handle.write(make().svg())
+    os.makedirs(os.path.join(here, "en", "img"), exist_ok=True)
+    for make in ENGLISH:
+        with open(os.path.join(here, "en", "img", f"{make.__name__}.svg"), "w", encoding="utf-8") as handle:
+            handle.write(english(make).svg())
 
 
 if __name__ == "__main__":

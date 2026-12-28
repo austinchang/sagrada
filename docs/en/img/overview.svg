@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 560" role="img" aria-label="Three layers of processes, one worker per card" font-family="'Noto Sans TC','Noto Sans CJK TC','PingFang TC','Microsoft JhengHei',sans-serif">
+<rect width="480" height="560" rx="10" fill="#ffffff"/>
+<defs>
+<marker id="edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8a94ad"/></marker>
+</defs>
+<text x="16" y="28" font-size="16" font-weight="600" text-anchor="start" fill="#1b2a4a">Three layers of processes, one worker per card</text>
+<rect x="120" y="48" width="240" height="40" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<text x="240" y="73" font-size="13" font-weight="400" text-anchor="middle" fill="#1b2a4a">Clients: LiteLLM, OpenAI SDK</text>
+<path d="M240 88V120" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="252" y="109" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">HTTP / SSE streaming</text>
+<rect x="16" y="124" width="448" height="112" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<text x="32" y="150" font-size="15" font-weight="600" text-anchor="start" fill="#1b2a4a">API process</text>
+<text x="32" y="174" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Tokenizes text, applies the chat template, checks parameters</text>
+<text x="32" y="193" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Turns tokens back into text, detects stop strings</text>
+<text x="32" y="212" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Separates reasoning and tool calls, collects metrics</text>
+<path d="M190 236V276" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<path d="M290 276V236" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="180" y="262" font-size="13" font-weight="400" text-anchor="end" fill="#56627f">Requests, cancellations</text>
+<text x="302" y="262" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Generated tokens</text>
+<rect x="16" y="280" width="448" height="112" rx="8" fill="#5b6fd0" fill-opacity="0.1" stroke="#5b6fd0" stroke-width="2"/>
+<text x="32" y="306" font-size="15" font-weight="600" text-anchor="start" fill="#1b2a4a">Engine process</text>
+<text x="32" y="330" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Schedules who does prefill and who does decode in each step</text>
+<text x="32" y="349" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Manages KV blocks and prefix cache, preempts when full</text>
+<text x="32" y="368" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Sends the plan of a whole step to all cards at once</text>
+<path d="M240 392V432" fill="none" stroke="#8a94ad" stroke-width="1.25" marker-end="url(#edge)"/>
+<text x="252" y="418" font-size="13" font-weight="400" text-anchor="start" fill="#56627f">Step plan (plain integer arrays)</text>
+<rect x="16" y="436" width="106" height="64" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<rect x="130" y="436" width="106" height="64" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<rect x="244" y="436" width="106" height="64" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<rect x="358" y="436" width="106" height="64" rx="8" fill="none" fill-opacity="1" stroke="#8a94ad" stroke-width="1.25"/>
+<text x="69" y="463" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">Card 0</text>
+<text x="183" y="463" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">Card 1</text>
+<text x="297" y="463" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">Card 2</text>
+<text x="411" y="463" font-size="14" font-weight="600" text-anchor="middle" fill="#1b2a4a">Card 3</text>
+<text x="69" y="484" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">1/4 + sampling</text>
+<text x="183" y="484" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">1/4 of model</text>
+<text x="297" y="484" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">1/4 of model</text>
+<text x="411" y="484" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">1/4 of model</text>
+<path d="M69 500V518H411V500" fill="none" stroke="#c08a1e" stroke-width="2"/>
+<path d="M183 500V518M297 500V518" fill="none" stroke="#c08a1e" stroke-width="2"/>
+<text x="240" y="540" font-size="13" font-weight="400" text-anchor="middle" fill="#56627f">HCCL: adds up the parts from all cards in every layer</text>
+</svg>

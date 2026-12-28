@@ -11,9 +11,9 @@ Sagrada does the same job as vLLM: it turns a HuggingFace model into an OpenAI-c
 
 The engine is original work and contains no code copied from vLLM. Knowledge of the Gaudi platform (how to call the fused operations, which patterns give wrong results) comes mainly from reading Intel's [vllm-gaudi](https://github.com/vllm-project/vllm-gaudi). Each point is listed with its source in [docs/architecture.md](docs/architecture.md#從-intel-的-vllm-學到什麼).
 
-The operations guide and the Qwen4 report are available in English. The other documents under `docs/` and the labels in the figures are currently in Traditional Chinese.
+The operations guide and the Qwen4 report are available in English. The other documents under `docs/` are currently in Traditional Chinese.
 
-![A request passes through three layers of processes](docs/img/overview.svg)
+![A request passes through three layers of processes](docs/en/img/overview.svg)
 
 | What you want to do | Where to look |
 | --- | --- |
@@ -81,7 +81,7 @@ The operations guide and the Qwen4 report are available in English. The other do
 
    It waits until the model is ready and then asks it a few questions. The first start takes longer because every graph has to be compiled. Compiled graphs are saved, so later restarts are much faster.
 
-![Deployment order](docs/img/deploy.svg)
+![Deployment order](docs/en/img/deploy.svg)
 
 ### Checking that it works
 
