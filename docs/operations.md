@@ -1,3 +1,5 @@
+繁體中文 | [English](en/operations.md)
+
 # 日常操作
 
 ## 設定檔（deploy/.env）

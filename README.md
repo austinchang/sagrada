@@ -1,3 +1,5 @@
+繁體中文 | [English](README.en.md)
+
 # Sagrada：自己的 Gaudi 3 推論引擎
 
 Sagrada 做的事和 vLLM 一樣：把 HuggingFace 模型變成 OpenAI 相容的 API，同時服務很多人。差別是它從零寫起，只為 Intel Gaudi 3 設計，整個引擎約 9,700 行 Python，一個人讀得完、改得動。名字取自高第（Gaudí）的聖家堂。
