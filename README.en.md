@@ -5,13 +5,13 @@
 Sagrada does the same job as vLLM: it turns a HuggingFace model into an OpenAI-compatible API that serves many users at once. The difference is that it is written from scratch and only for Intel Gaudi 3. The whole engine is about 9,700 lines of Python, small enough for one person to read and change. It is named after Gaudí's Sagrada Família.
 
 > **Current status (0.2.0rc3.post1, pre-release)**
-> This is a test version, not a stable release. **Qwen4-35B-A3B-FP8 has run on one real Gaudi 3 with a 128K context** (text only): with 1, 4, 8 and 16 concurrent requests it generated 69, 170, 229 and 252 tokens/s. The method, the numbers and the known issues are in [docs/qwen4-gaudi3.md](docs/qwen4-gaudi3.md). Version 0.1.0 also ran Qwen3.8-27B-FP8.
+> This is a test version, not a stable release. **Qwen4-35B-A3B-FP8 has run on one real Gaudi 3 with a 128K context** (text only): with 1, 4, 8 and 16 concurrent requests it generated 69, 170, 229 and 252 tokens/s. The method, the numbers and the known issues are in [docs/en/qwen4-gaudi3.md](docs/en/qwen4-gaudi3.md). Version 0.1.0 also ran Qwen3.8-27B-FP8.
 > GPT-OSS, GLM-5, image input and multi-card serving have only been checked on a CPU and on the simulated device. **They have not yet run on a real Gaudi 3.**
 > For that reason, always run `sagradactl doctor` before your first deployment. It checks everything that needs checking on your own cards in one go. What has been verified is listed in [docs/verification.md](docs/verification.md).
 
 The engine is original work and contains no code copied from vLLM. Knowledge of the Gaudi platform (how to call the fused operations, which patterns give wrong results) comes mainly from reading Intel's [vllm-gaudi](https://github.com/vllm-project/vllm-gaudi). Each point is listed with its source in [docs/architecture.md](docs/architecture.md#從-intel-的-vllm-學到什麼).
 
-The documents under `docs/` and the labels in the figures are currently in Traditional Chinese.
+The operations guide and the Qwen4 report are available in English. The other documents under `docs/` and the labels in the figures are currently in Traditional Chinese.
 
 ![A request passes through three layers of processes](docs/img/overview.svg)
 
@@ -19,7 +19,7 @@ The documents under `docs/` and the labels in the figures are currently in Tradi
 | --- | --- |
 | Get the service running | "Deployment" below |
 | Understand how it works | [docs/architecture.md](docs/architecture.md) |
-| Tune settings, monitor, troubleshoot | [docs/operations.md](docs/operations.md) |
+| Tune settings, monitor, troubleshoot | [docs/en/operations.md](docs/en/operations.md) |
 | See what has and has not been verified | [docs/verification.md](docs/verification.md) |
 
 ## Deployment
@@ -172,7 +172,7 @@ The same tool can measure the speed of both, so you can decide from numbers:
 ./sagradactl bench --url http://127.0.0.1:8005 --concurrency 1 8 32       # an existing vLLM
 ```
 
-For the number of cards and the settings that GPT-OSS-120B and GLM-5.3 need, see [docs/operations.md](docs/operations.md#gpt-oss-120b-與-glm-53-的設定). For moving startup options, metric names and client code over from vLLM, see [docs/operations.md](docs/operations.md#從-vllm-搬過來).
+For the number of cards and the settings that GPT-OSS-120B and GLM-5.3 need, see [docs/en/operations.md](docs/en/operations.md#settings-for-gpt-oss-120b-and-glm-53). For moving startup options, metric names and client code over from vLLM, see [docs/en/operations.md](docs/en/operations.md#moving-from-vllm).
 
 ## Project layout
 
